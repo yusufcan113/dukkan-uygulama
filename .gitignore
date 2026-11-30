@@ -1,0 +1,14 @@
+# Eski programın veritabanı (büyük, ticari veri) — depoya girmez
+eski-veri/
+
+# SQLite veritabanı dosyaları
+*.db
+*.db-shm
+*.db-wal
+
+# .NET derleme çıktıları
+bin/
+obj/
+publish/
+*.user
+.vs/
