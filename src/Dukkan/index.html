@@ -128,10 +128,11 @@ $('ara').addEventListener('input', () => {
   clearTimeout(zamanlayici);
   const q = $('ara').value.trim();
   if (!q) { temizle(); return; }
-  zamanlayici = setTimeout(() => dene(async () => {
-    const l = await adAra(q);
-    if (l) listeGoster(l);
-  }), 250);
+  // dene() değil: yazarken metin seçilmemeli, sadece sonuç gelsin.
+  zamanlayici = setTimeout(async () => {
+    hataYaz('');
+    try { const l = await adAra(q); if (l) listeGoster(l); } catch (e) { hataYaz(e.message); }
+  }, 250);
 });
 
 $('ara').addEventListener('keydown', e => {
