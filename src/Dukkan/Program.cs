@@ -18,20 +18,30 @@ static class Program
             return;
         }
 
-        var baglanti = Db.Ac($"Data Source={Path.Combine(AppContext.BaseDirectory, "dukkan.db")}");
-        Db.SemaOlustur(baglanti);
+        // İki pencere aynı veritabanına iki sunucu açmasın.
+        using var tekKopya = new Mutex(true, @"Local\DukkanUygulamasi", out var ilk);
+        if (!ilk) { MessageBox.Show("Dükkan zaten açık.", "Dükkan"); return; }
+        try
+        {
+            var baglanti = Db.Ac($"Data Source={Path.Combine(AppContext.BaseDirectory, "dukkan.db")}");
+            Db.SemaOlustur(baglanti);
 
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        var app = builder.Build();
-        Api.Esle(app, new Magaza(baglanti));
-        app.StartAsync().GetAwaiter().GetResult();
-        var adres = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
-            .Features.Get<IServerAddressesFeature>()!.Addresses.First();
+            var builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.Logging.SetMinimumLevel(LogLevel.Warning);
+            var app = builder.Build();
+            Api.Esle(app, new Magaza(baglanti));
+            app.StartAsync().GetAwaiter().GetResult();
+            var adres = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+                .Features.Get<IServerAddressesFeature>()!.Addresses.First();
 
-        ApplicationConfiguration.Initialize();
-        Application.Run(new AnaPencere(adres));
-        app.StopAsync().GetAwaiter().GetResult();
+            ApplicationConfiguration.Initialize();
+            Application.Run(new AnaPencere(adres));
+            app.StopAsync().GetAwaiter().GetResult();
+        }
+        catch (Exception e)   // WinExe: konsol yok, hata sessiz kalmasın
+        {
+            MessageBox.Show("Dükkan açılamadı: " + e.Message, "Dükkan");
+        }
     }
 }

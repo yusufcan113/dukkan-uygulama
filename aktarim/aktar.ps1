@@ -23,9 +23,9 @@ try {
     $baglandi = $true
     $sorgu = @"
 SET NOCOUNT ON;
-SELECT REPLACE(REPLACE(ISNULL(mlz_kodu,''),CHAR(9),' '),CHAR(10),' '),
-       REPLACE(REPLACE(ISNULL(barkod,''),CHAR(9),' '),CHAR(10),' '),
-       REPLACE(REPLACE(ISNULL(mlz_tanim,''),CHAR(9),' '),CHAR(10),' '),
+SELECT REPLACE(REPLACE(REPLACE(ISNULL(mlz_kodu,''),CHAR(9),' '),CHAR(10),' '),CHAR(13),' '),
+       REPLACE(REPLACE(REPLACE(ISNULL(barkod,''),CHAR(9),' '),CHAR(10),' '),CHAR(13),' '),
+       REPLACE(REPLACE(REPLACE(ISNULL(mlz_tanim,''),CHAR(9),' '),CHAR(10),' '),CHAR(13),' '),
        CAST(ISNULL(satis_fiyat1,0) AS decimal(18,2)),
        CAST(ISNULL(alis_fiyat,0) AS decimal(18,2)),
        CAST(ISNULL(mevcut_stok,0) AS bigint),

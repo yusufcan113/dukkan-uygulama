@@ -5,6 +5,7 @@ eski-veri/
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 
 # .NET derleme çıktıları
 bin/

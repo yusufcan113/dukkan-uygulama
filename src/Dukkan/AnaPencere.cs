@@ -23,6 +23,11 @@ public class AnaPencere : Form
                 MessageBox.Show("WebView2 bulunamadı", "Dükkan");
                 Close();
             }
+            catch (Exception e)   // async void: yakalanmayan hata uygulamayı sessizce düşürür
+            {
+                MessageBox.Show("Pencere açılamadı: " + e.Message, "Dükkan");
+                Close();
+            }
         };
     }
 }
