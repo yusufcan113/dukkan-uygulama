@@ -1,7 +1,7 @@
 # Dükkan Uygulaması — Tasarım
 
 Tarih: 2026-11-30
-Durum: Taslak (onay bekliyor)
+Durum: Onaylandı (2026-12-01)
 
 ## 1. Amaç ve neden
 
@@ -205,7 +205,7 @@ POS uygulamalarındaki yaygın "iptal (void)" mantığı kullanılır: kayıt si
 - Para tutarlarının saklanma şekli (kuruş olarak tam sayı veya decimal)
 - Türkçe ad normalizasyonunun nasıl yapılacağı
 - Tek exe paketleme şekli (self-contained, single-file publish)
-- Aktarım aracının biçimi (konsol uygulaması, script vb.)
+- Aktarım biçimi: ayrı bir uygulama değil. Bir betik eski veriyi sqlcmd ile TSV'ye aktarır; uygulamanın `--aktar` modu bu dosyayı SQLite'a yükler. Böylece arama için ad normalizasyonu uygulamayla aynı kodu kullanır. Uygulayıcının kararı.
 - Görsel stil. Sınırlar: büyük yazı, az öğe, sade.
 
 ## 7. Notlar
