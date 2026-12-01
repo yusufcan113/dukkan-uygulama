@@ -136,4 +136,35 @@ public class MagazaTests
         Assert.Throws<MagazaHatasi>(() => m.YeniUrun(null, "  ", 1));
         Assert.Throws<MagazaHatasi>(() => m.YeniUrun(null, "X", -1));
     }
+
+    [Fact]
+    public void AdaGoreAra_i_g_s_yazim_farkini_yok_sayar()
+    {
+        var m = Yeni(); m.YeniUrun(null, "IŞIK LAMBASI", 1); m.YeniUrun(null, "LEĞEN", 1); m.YeniUrun(null, "ROSE LEGEN", 1);
+        Assert.Single(m.AdaGoreAra("işık"));
+        Assert.Single(m.AdaGoreAra("lambasi"));
+        Assert.Contains(m.AdaGoreAra("legen"), u => u.Ad == "LEĞEN");
+        Assert.Contains(m.AdaGoreAra("leğen"), u => u.Ad == "ROSE LEGEN");
+    }
+
+    [Fact]
+    public void Satis_ve_giris_barkod_buyuklugundeki_adedi_reddeder()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        Assert.Equal("Adet çok büyük", Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 128699120035539, 100)).Message);
+        Assert.Equal("Adet çok büyük", Assert.Throws<MagazaHatasi>(() => m.MalGirisi(id, 100001, null)).Message);
+        Assert.Equal(100000, m.MalGirisi(id, 100000, null));
+    }
+
+    [Fact]
+    public void Duzenle_buyuk_stoku_sadece_degisirse_reddeder()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, 8699120035539, false));
+        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, -100001, false));
+        m.MalGirisi(id, 100000, null); m.MalGirisi(id, 100000, null);   // aktarımdan gelmiş gibi saçma stok: 200000
+        m.Duzenle(id, "1", "B", 100, 200000, false);                    // stok aynı: diğer alanlar kaydedilir
+        m.Duzenle(id, "1", "B", 100, 5, false);                         // aşağı düzeltilebilir
+        Assert.Equal(("B", 5L), (m.Getir(id).Ad, m.Getir(id).Stok));
+    }
 }

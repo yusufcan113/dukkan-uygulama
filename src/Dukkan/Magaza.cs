@@ -74,6 +74,15 @@ public class Magaza(SqliteConnection c)
         return ad;
     }
 
+    // Adet alanına okutulan barkod (ör. 8699120035539) adet sanılmasın.
+    const long AzamiAdet = 100000;
+
+    static void AdetDogrula(long adet)
+    {
+        if (adet < 1) throw new MagazaHatasi("Adet en az 1 olmalı");
+        if (adet > AzamiAdet) throw new MagazaHatasi("Adet çok büyük");
+    }
+
     static object BarkodDeger(string? barkod) =>
         string.IsNullOrWhiteSpace(barkod) ? DBNull.Value : barkod.Trim();
 
@@ -111,7 +120,7 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            if (adet < 1) throw new MagazaHatasi("Adet en az 1 olmalı");
+            AdetDogrula(adet);
             if (birimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
             var u = Getir(urunId);
             if (u.Pasif) throw new MagazaHatasi("Bu ürün pasif");
@@ -128,7 +137,7 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            if (adet < 1) throw new MagazaHatasi("Adet en az 1 olmalı");
+            AdetDogrula(adet);
             if (yeniFiyatKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
             var u = Getir(urunId);
             var fiyatDegisti = yeniFiyatKurus.HasValue && yeniFiyatKurus.Value != u.SatisKurus;
@@ -149,6 +158,8 @@ public class Magaza(SqliteConnection c)
         {
             ad = AdiDogrula(ad, satisKurus);
             var u = Getir(urunId);
+            // Sadece değişen stok denetlenir: aktarılmış saçma stok düzeltilebilsin, diğer alanların kaydını engellemesin.
+            if (stok != u.Stok && (stok > AzamiAdet || stok < -AzamiAdet)) throw new MagazaHatasi("Stok çok büyük");
             using var tx = c.BeginTransaction();
             if (stok != u.Stok)
                 Calistir(tx, "INSERT INTO hareket (tarih, urun_id, tur, eski_stok, yeni_stok) VALUES (@t, @u, 'duzeltme', @e, @y)",
@@ -167,7 +178,6 @@ public class Magaza(SqliteConnection c)
         _ => throw new MagazaHatasi("Bilinmeyen sekme")
     };
 
-    static string? Ln(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
     static long? Lg(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetInt64(i);
 
     public SonIslem? Son(string sekme)
