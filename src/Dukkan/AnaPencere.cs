@@ -8,6 +8,8 @@ public class AnaPencere : Form
     public AnaPencere(string adres)
     {
         Text = "Dükkan";
+        Size = new Size(1100, 750);   // "geri yükle"de varsayılan 300x300'e düşmesin
+        StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
         var wv = new WebView2 { Dock = DockStyle.Fill };
         Controls.Add(wv);
