@@ -67,7 +67,7 @@ aktarim/aktar.ps1      Eski .mdf kopyasını attach eder, TSV üretir, --aktar'�
 
 ---
 
-### Görev 1: Proje iskeleti, şema, Türkçe normalizasyon
+### Task 1 (Görev 1): Proje iskeleti, şema, Türkçe normalizasyon
 
 **Dosyalar:**
 - Oluştur: `Dukkan.slnx`, `src/Dukkan/Dukkan.csproj`, `src/Dukkan/Db.cs`, `src/Dukkan/Metin.cs`, `src/Dukkan/Program.cs` (geçici, boş `Main`)
@@ -182,7 +182,7 @@ git add -A; git commit -m "feat: proje iskeleti, şema ve Türkçe normalizasyon
 
 ---
 
-### Görev 2: Arama (ad + barkod)
+### Task 2 (Görev 2): Arama (ad + barkod)
 
 **Dosyalar:**
 - Oluştur: `src/Dukkan/Magaza.cs`
@@ -273,7 +273,7 @@ Not: `AdaGoreAra_pasifleri_getirmez...` testi `Duzenle` metodunu kullanıyor. Bu
 
 ---
 
-### Görev 3: Satış, mal girişi, ürün düzenleme
+### Task 3 (Görev 3): Satış, mal girişi, ürün düzenleme
 
 **Dosyalar:**
 - Değiştir: `src/Dukkan/Magaza.cs`
@@ -359,7 +359,7 @@ Metot başına davranış:
 
 ---
 
-### Görev 4: Son işlem ve geri alma
+### Task 4 (Görev 4): Son işlem ve geri alma
 
 **Dosyalar:**
 - Değiştir: `src/Dukkan/Magaza.cs`
@@ -441,7 +441,7 @@ public void GeriAl_fiyat_degistiren_girisi_fiyatla_birlikte_geri_alir()
 
 ---
 
-### Görev 5: API uçları ve pencere
+### Task 5 (Görev 5): API uçları ve pencere
 
 **Dosyalar:**
 - Oluştur: `src/Dukkan/Api.cs`, `src/Dukkan/AnaPencere.cs`, `src/Dukkan/index.html` (bu görevde sadece `<h1>Dükkan</h1>`)
@@ -495,7 +495,7 @@ Beklenen: "Dükkan" başlıklı tam ekran pencere ve içinde "Dükkan" yazısı.
 
 ---
 
-### Görev 6: Arayüz — iki sekme
+### Task 6 (Görev 6): Arayüz — iki sekme
 
 **Dosyalar:**
 - Değiştir: `src/Dukkan/index.html`
@@ -576,7 +576,7 @@ Klavyeyle (barkod okuyucu gibi: hızlı yaz + Enter):
 
 ---
 
-### Görev 7: Eski veriden aktarım
+### Task 7 (Görev 7): Eski veriden aktarım
 
 **Dosyalar:**
 - Oluştur: `src/Dukkan/Aktarim.cs`, `aktarim/aktar.ps1`
@@ -694,7 +694,7 @@ Kontrol: `dotnet run --project src/Dukkan` ile `dukkan-deneme.db` kullanılarak 
 
 ---
 
-### Görev 8: Tek exe olarak yayınlama
+### Task 8 (Görev 8): Tek exe olarak yayınlama
 
 **Dosyalar:**
 - Oluştur: `yayinla.ps1`
