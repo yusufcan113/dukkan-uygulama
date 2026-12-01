@@ -61,7 +61,7 @@ if (location.search === '?test') {
 // ---- yardımcılar ----
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const odak = () => $('ara').focus();
+const odak = () => { $('ara').focus(); $('ara').select(); };   // sonraki okutma eski metnin yerine geçer
 const hataYaz = m => { $('hata').textContent = m || ''; };
 
 async function api(yontem, url, govde) {
@@ -80,6 +80,15 @@ async function dene(f) {
   hataYaz('');
   try { await f(); } catch (e) { hataYaz(e.message); }
   odak();
+}
+// Düğme eylemleri: işlem bitene kadar ikinci tıklama yok sayılır (çift satış/giriş olmasın).
+let mesgul = false;
+function tek(f) {
+  return () => {
+    if (mesgul) return;
+    mesgul = true;
+    dene(f).finally(() => { mesgul = false; });
+  };
 }
 
 // ---- durum ----
@@ -217,7 +226,7 @@ function ciz() {
 // Okuyucunun Enter'ı alan içinde hiçbir şeyi tetiklemesin.
 function baglan() {
   $('alan').querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }));
-  const b = (id, f) => { const x = $(id); if (x) x.onclick = () => dene(f); };
+  const b = (id, f) => { const x = $(id); if (x) x.onclick = tek(f); };
   b('yeniDugme', async () => {
     const q = $('ara').value.trim();
     yeniOnDeger = /^\d+$/.test(q) ? { barkod: q, ad: '' } : { barkod: '', ad: q };
@@ -284,7 +293,7 @@ async function sonYenile() {
   E.innerHTML = `<span>Son: </span><span class="${s.iptal ? 'iptal' : ''}">${esc(m)}</span>` +
     (s.iptal ? '' : '<button class="kucuk" id="geriAl">Geri al</button>');
   const g = $('geriAl');
-  if (g) g.onclick = () => dene(async () => {
+  if (g) g.onclick = tek(async () => {
     if (!confirm('Son işlem geri alınsın mı?')) return;
     await api('POST', '/api/geri-al/' + s.hareketId);
     if (urun) await ac(urun);
