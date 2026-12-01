@@ -27,14 +27,58 @@ public class MagazaTests
         Assert.Equal("A_B KUTU", Assert.Single(m.AdaGoreAra("a_b")).Ad);
     }
 
-    [Fact(Skip = "Görev 3")]
+    [Fact]
     public void AdaGoreAra_pasifleri_getirmez_BarkodlaBul_getirir()
     {
-        // Görev 3'te yorumu kaldır (Duzenle o zaman yazılır):
-        // var m = Yeni(); var id = m.YeniUrun("869", "LEĞEN", 100);
-        // m.Duzenle(id, "869", "LEĞEN", 100, 0, pasif: true);
-        // Assert.Empty(m.AdaGoreAra("leğen"));
-        // Assert.True(Assert.Single(m.BarkodlaBul("869")).Pasif);
+        var m = Yeni(); var id = m.YeniUrun("869", "LEĞEN", 100);
+        m.Duzenle(id, "869", "LEĞEN", 100, 0, pasif: true);
+        Assert.Empty(m.AdaGoreAra("leğen"));
+        Assert.True(Assert.Single(m.BarkodlaBul("869")).Pasif);
+    }
+
+    [Fact]
+    public void SatisYap_stoktan_duser_kayitli_fiyati_degistirmez()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 18000); m.MalGirisi(id, 5, null);
+        Assert.Equal(3, m.SatisYap(id, 2, 15000));
+        Assert.Equal(18000, m.Getir(id).SatisKurus);
+    }
+
+    [Fact]
+    public void SatisYap_stok_eksiye_dusebilir()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        Assert.Equal(-1, m.SatisYap(id, 1, 100));
+    }
+
+    [Fact]
+    public void SatisYap_pasif_urunu_ve_gecersiz_adedi_reddeder()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 0, 100));
+        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, -5));
+        m.Duzenle(id, "1", "A", 100, 0, pasif: true);
+        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, 100));
+    }
+
+    [Fact]
+    public void MalGirisi_stok_ekler_ve_istenirse_fiyati_gunceller()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        Assert.Equal(12, m.MalGirisi(id, 12, 150));
+        Assert.Equal(150, m.Getir(id).SatisKurus);
+    }
+
+    [Fact(Skip = "Görev 4")]
+    public void Duzenle_stok_degisirse_duzeltme_kaydi_olusur_degismezse_olusmaz()
+    {
+        // Görev 4'te yorumu kaldır (Son o zaman yazılır):
+        // var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        // m.Duzenle(id, "1", "B", 100, 0, false);
+        // Assert.Null(m.Son("urunler"));
+        // m.Duzenle(id, "1", "B", 100, 7, false);
+        // Assert.Equal("duzeltme", m.Son("urunler")!.Tur);
+        // Assert.Equal(7, m.Getir(id).Stok);
     }
 
     [Fact]
