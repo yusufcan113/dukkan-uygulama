@@ -61,7 +61,11 @@ if (location.search === '?test') {
 // ---- yardımcılar ----
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const odak = () => { $('ara').focus(); $('ara').select(); };   // sonraki okutma eski metnin yerine geçer
+// sonraki okutma eski metnin yerine geçer. Form açıkken okutma aramaya değil formun barkod alanına gitmeli.
+function odak() {
+  const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
+  f.focus(); f.select();
+}
 const hataYaz = m => { $('hata').textContent = m || ''; };
 
 async function api(yontem, url, govde) {
@@ -126,6 +130,8 @@ async function adAra(q) {
 
 $('ara').addEventListener('input', () => {
   clearTimeout(zamanlayici);
+  // Okutma (rakamlar + Enter) eski ok-tuşu seçimini değil, okutulan ürünü açsın.
+  if (secili >= 0) { secili = -1; ciz(); }
   const q = $('ara').value.trim();
   if (!q) { temizle(); return; }
   // dene() değil: yazarken metin seçilmemeli, sadece sonuç gelsin.
@@ -168,10 +174,10 @@ async function enter(q) {
   }
   const l = await adAra(q);
   if (!l) return;
-  if (l.length) return listeGoster(l);
-  listeGoster([]);
-  if (sekme === 'satis') uyari = 'Ürün bulunamadı';
-  else { mod = 'yok'; }
+  listeGoster(l);
+  // Ürünler: adla eşleşen olsa da yeni ürün eklenebilsin (KOVA hep bir şey bulur).
+  if (sekme === 'urunler') mod = 'yok';
+  else if (!l.length) uyari = 'Ürün bulunamadı';
   ciz();
 }
 
@@ -186,6 +192,8 @@ async function ac(u) {
 
 // ---- çizim ----
 function ciz() {
+  // Form açıkken arama kutusu kapalı: yanlışlıkla yazılan/okutulan metin formu silmesin. Çıkış: Esc / Vazgeç.
+  $('ara').disabled = mod === 'duzenle' || mod === 'yeni';
   const L = $('liste');
   L.hidden = !liste.length;
   L.innerHTML = liste.map((u, i) =>
@@ -226,7 +234,10 @@ function ciz() {
 
 // Okuyucunun Enter'ı alan içinde hiçbir şeyi tetiklemesin.
 function baglan() {
-  $('alan').querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }));
+  $('alan').querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => {
+    if (e.key === 'Enter') e.preventDefault();
+    if (e.key === 'Escape' && (mod === 'duzenle' || mod === 'yeni')) { hataYaz(''); vazgec(); odak(); }
+  }));
   const b = (id, f) => { const x = $(id); if (x) x.onclick = tek(f); };
   b('yeniDugme', async () => {
     const q = $('ara').value.trim();
@@ -236,15 +247,19 @@ function baglan() {
   b('satisYap', satisYap);
   b('stogaEkle', stogaEkle);
   b('duzenle', async () => { mod = 'duzenle'; ciz(); });
-  b('vazgec', async () => { if (urun) { mod = 'urun'; ciz(); } else temizle(); });
+  b('vazgec', async () => vazgec());
   b('kaydet', kaydet);
   b('yeniKaydet', yeniKaydet);
 }
 
+function vazgec() { if (urun) { mod = 'urun'; ciz(); } else temizle(); }
+
 function adetOku(id) {
   const s = $(id).value.trim();
   if (!/^\d+$/.test(s)) throw new Error('Adet geçersiz');
-  return parseInt(s, 10);
+  const n = parseInt(s, 10);
+  if (n > 100000) throw new Error('Adet çok büyük');   // adet alanına okutulan barkod
+  return n;
 }
 function fOku(id) {
   const k = fiyatOku($(id).value);
