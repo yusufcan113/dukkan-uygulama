@@ -5,12 +5,16 @@ namespace Dukkan;
 
 static class Program
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool AttachConsole(int pid);
+
     [STAThread]
     static void Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--aktar")
         {
-            // Görev 7: Aktarim.Calistir(args)
+            AttachConsole(-1);
+            Environment.Exit(Aktarim.Calistir(args));
             return;
         }
 
