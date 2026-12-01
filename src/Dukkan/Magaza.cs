@@ -5,6 +5,8 @@ namespace Dukkan;
 
 public record Urun(long Id, string? Barkod, string Ad, long SatisKurus, long? AlisKurus, long Stok, bool Pasif);
 
+public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, long? BirimKurus, long? EskiStok, long? YeniStok, string Tarih, bool Iptal);
+
 public class MagazaHatasi(string mesaj) : Exception(mesaj);
 
 public class Magaza(SqliteConnection c)
@@ -154,6 +156,69 @@ public class Magaza(SqliteConnection c)
             Calistir(tx, "UPDATE urun SET barkod=@b, ad=@ad, ad_arama=@arama, satis_kurus=@s, stok=@st, pasif=@p WHERE id=@u",
                 ("@b", BarkodDeger(barkod)), ("@ad", ad), ("@arama", Metin.Normalize(ad)),
                 ("@s", satisKurus), ("@st", stok), ("@p", pasif ? 1 : 0), ("@u", urunId));
+            tx.Commit();
+        }
+    }
+
+    static string SekmeTurleri(string sekme) => sekme switch
+    {
+        "satis" => "'satis'",
+        "urunler" => "'giris','duzeltme'",
+        _ => throw new MagazaHatasi("Bilinmeyen sekme")
+    };
+
+    static string? Ln(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+    static long? Lg(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetInt64(i);
+
+    public SonIslem? Son(string sekme)
+    {
+        lock (_kilit)
+        {
+            var turler = SekmeTurleri(sekme);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT h.id, h.tur, u.ad, h.adet, h.birim_kurus, h.eski_stok, h.yeni_stok, h.tarih, h.iptal_tarih
+                FROM hareket h JOIN urun u ON u.id = h.urun_id
+                WHERE h.tur IN ({turler}) ORDER BY h.id DESC LIMIT 1
+                """;
+            using var r = cmd.ExecuteReader();
+            return r.Read()
+                ? new SonIslem(r.GetInt64(0), r.GetString(1), r.GetString(2), Lg(r, 3), Lg(r, 4), Lg(r, 5), Lg(r, 6), r.GetString(7), !r.IsDBNull(8))
+                : null;
+        }
+    }
+
+    public void GeriAl(long hareketId)
+    {
+        lock (_kilit)
+        {
+            const string Hata = "Sadece son işlem geri alınabilir";
+            using var tx = c.BeginTransaction();
+            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat;
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    SELECT urun_id, tur, adet, eski_stok, yeni_stok, eski_fiyat_kurus, iptal_tarih,
+                      (SELECT MAX(id) FROM hareket x WHERE (x.tur='satis') = (h.tur='satis')) AS son_id
+                    FROM hareket h WHERE id=@i
+                    """;
+                cmd.Parameters.AddWithValue("@i", hareketId);
+                using var r = cmd.ExecuteReader();
+                if (!r.Read() || !r.IsDBNull(6) || r.GetInt64(7) != hareketId) throw new MagazaHatasi(Hata);
+                urunId = r.GetInt64(0); tur = r.GetString(1);
+                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5);
+            }
+            var fark = tur switch
+            {
+                "satis" => adet,
+                "giris" => -adet,
+                _ => -(yeniStok - eskiStok)
+            };
+            Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", fark), ("@u", urunId));
+            if (tur == "giris" && eskiFiyat.HasValue)
+                Calistir(tx, "UPDATE urun SET satis_kurus=@s WHERE id=@u", ("@s", eskiFiyat), ("@u", urunId));
+            Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE id=@i", ("@t", Simdi()), ("@i", hareketId));
             tx.Commit();
         }
     }

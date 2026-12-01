@@ -69,16 +69,56 @@ public class MagazaTests
         Assert.Equal(150, m.Getir(id).SatisKurus);
     }
 
-    [Fact(Skip = "Görev 4")]
+    [Fact]
     public void Duzenle_stok_degisirse_duzeltme_kaydi_olusur_degismezse_olusmaz()
     {
-        // Görev 4'te yorumu kaldır (Son o zaman yazılır):
-        // var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        // m.Duzenle(id, "1", "B", 100, 0, false);
-        // Assert.Null(m.Son("urunler"));
-        // m.Duzenle(id, "1", "B", 100, 7, false);
-        // Assert.Equal("duzeltme", m.Son("urunler")!.Tur);
-        // Assert.Equal(7, m.Getir(id).Stok);
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        m.Duzenle(id, "1", "B", 100, 0, false);
+        Assert.Null(m.Son("urunler"));
+        m.Duzenle(id, "1", "B", 100, 7, false);
+        Assert.Equal("duzeltme", m.Son("urunler")!.Tur);
+        Assert.Equal(7, m.Getir(id).Stok);
+    }
+
+    [Fact]
+    public void GeriAl_satisi_iptal_eder_stoku_geri_verir()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 5, null);
+        m.SatisYap(id, 2, 100);
+        m.GeriAl(m.Son("satis")!.HareketId);
+        Assert.Equal(5, m.Getir(id).Stok);
+        Assert.True(m.Son("satis")!.Iptal);
+    }
+
+    [Fact]
+    public void GeriAl_ayni_kaydi_ikinci_kez_ve_eski_kaydi_reddeder()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        m.SatisYap(id, 1, 100); var ilk = m.Son("satis")!.HareketId;
+        m.SatisYap(id, 1, 100); var son = m.Son("satis")!.HareketId;
+        Assert.Throws<MagazaHatasi>(() => m.GeriAl(ilk));
+        m.GeriAl(son);
+        Assert.Throws<MagazaHatasi>(() => m.GeriAl(son));
+        Assert.Throws<MagazaHatasi>(() => m.GeriAl(ilk));
+    }
+
+    [Fact]
+    public void GeriAl_duzeltme_araya_giren_satisi_korur()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 10, null);
+        m.Duzenle(id, "1", "A", 100, 5, false);   // 10 -> 5
+        m.SatisYap(id, 2, 100);                   // 5 -> 3
+        m.GeriAl(m.Son("urunler")!.HareketId);    // düzeltme (-5) geri: 3 + 5
+        Assert.Equal(8, m.Getir(id).Stok);
+    }
+
+    [Fact]
+    public void GeriAl_fiyat_degistiren_girisi_fiyatla_birlikte_geri_alir()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
+        m.MalGirisi(id, 4, 150);
+        m.GeriAl(m.Son("urunler")!.HareketId);
+        Assert.Equal((0L, 100L), (m.Getir(id).Stok, m.Getir(id).SatisKurus));
     }
 
     [Fact]
