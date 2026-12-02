@@ -4,11 +4,13 @@
 
 **Goal:** Satış bittikten sonra FİŞ YAZDIR düğmesiyle son satışın bilgi fişini Windows varsayılan yazıcısından (Rongta RP336, 80 mm) basmak.
 
-**Architecture:** `Magaza.FisBilgisi` fişi veritabanından okur. Saf `Fis.FisMetni` işlevi fişi sabit genişlikli satırlara çevirir. `Fis.Yazdir` satırları `PrintDocument` ile basar. `POST /api/fis/{id}/yazdir` bunları birleştirir. `index.html` son fiş numarasını tutar ve düğmeyi gösterir.
+**Architecture:** `Magaza.FisKalemleri` fişin satırlarını veritabanından okur. Saf `Fis.FisMetni` işlevi bunları sabit genişlikli satırlara çevirir. `Fis.Yazdir` satırları `PrintDocument` ile basar. `POST /api/fis/{id}/yazdir` bunları birbirine bağlar. `index.html` son fiş numarasını tutar ve düğmeyi gösterir.
 
 **Tech Stack:** .NET 10 (net10.0-windows, WinForms açık), System.Drawing.Printing, SQLite, xUnit, tek dosya index.html.
 
 **Spec:** `docs/superpowers/specs/2026-12-02-bilgi-fisi-design.md`
+
+**Kullanıcı kararı (2026-12-02, plandan sonra):** Fişe veresiye müşterisinin adı yazılmaz. Testler 4 tane. Tek görev ve tek inceleme.
 
 ## Global Constraints
 
@@ -22,140 +24,110 @@
 
 ## Review Focus
 
-- 42 karakterden uzun ürün adı: satır taşmaz, 42 karakterde kesilir. Testi Task 1'de.
-- Geri alınmış satış (GeriAl bütün fişi iptal eder): "Fiş bulunamadı" hatası, eski fiş basılmaz. Testi Task 1'de.
-- Tamamı iptal edilmiş veresiye fiş ya da var olmayan fiş numarası: "Fiş bulunamadı" hatası. Testi Task 1'de.
-- Yazıcı yok ya da sürücü hata veriyor: ekranda kırmızı hata çıkar, sepet ve kayıt bozulmaz. Task 2'de elle kontrol edilir.
-- Büyük tutar (ör. 25 × 1.234,50): adet ve tutar satırı 42 karakteri aşmaz. Testi Task 1'de.
+- 42 karakterden uzun ürün adı ya da büyük tutar: satır taşmaz. Test aşağıda.
+- Geri alınmış satış (GeriAl bütün fişi iptal eder) ya da olmayan fiş numarası: "Fiş bulunamadı" hatası. Test aşağıda.
+- Yazıcı yok ya da sürücü hata veriyor: ekranda kırmızı hata çıkar, sepet ve kayıt bozulmaz. Elle kontrol edilir.
 
 ---
 
-### Task 1: Fiş verisi ve fiş metni
+### Task 1: Bilgi fişi
 
 **Files:**
-- Create: `src/Dukkan/Fis.cs`
-- Modify: `src/Dukkan/Magaza.cs` (record'lar dosyanın başında, yöntem `FisKaydet`'in yanında)
-- Test: `tests/Dukkan.Tests/FisTests.cs`
+- Create: `src/Dukkan/Fis.cs`, `tests/Dukkan.Tests/FisTests.cs`
+- Modify: `src/Dukkan/Magaza.cs`, `src/Dukkan/Api.cs`, `src/Dukkan/index.html`, `README.md`
 
 **Interfaces:**
-- Produces:
-  - `public record FisKalemi(string Ad, long Adet, long BirimKurus);` (Magaza.cs)
-  - `public record FisBilgisi(string Tarih, string? MusteriAd, List<FisKalemi> Kalemler);` (Magaza.cs). `Tarih` veritabanındaki `yyyy-MM-dd HH:mm:ss` metnidir.
-  - `public FisBilgisi Magaza.FisBilgisi(long fisId)`: `hareket` tablosunda `fis_id=@f AND iptal_tarih IS NULL` satırları, id sırasıyla. Ürün adı `urun`'dan, müşteri adı `musteri`'den (`musteri_id` NULL ise null) okunur. Satır yoksa `MagazaHatasi("Fiş bulunamadı")` atılır. Diğer okuma yöntemleri gibi `lock (_kilit)` içinde çalışır.
-  - `public static class Fis` içinde `public static List<string> FisMetni(FisBilgisi f)`
+- `public record FisKalemi(string Ad, long Adet, long BirimKurus);` (Magaza.cs, diğer record'ların yanında)
+- `public (string Tarih, List<FisKalemi> Kalemler) Magaza.FisKalemleri(long fisId)`: `hareket` tablosundan `fis_id=@f AND iptal_tarih IS NULL` satırlarını id sırasıyla okur. Ürün adı `urun`'dan gelir. `Tarih` veritabanındaki `yyyy-MM-dd HH:mm:ss` metnidir. Satır yoksa `MagazaHatasi("Fiş bulunamadı")` atar. Diğer yöntemler gibi `lock (_kilit)` içinde çalışır.
+- `public static List<string> Fis.FisMetni(string tarih, IReadOnlyList<FisKalemi> kalemler)`
+- `public static void Fis.Yazdir(IReadOnlyList<string> satirlar)`
+- `POST /api/fis/{fisId:long}/yazdir` → 204
 
-- [ ] **Step 1: Write the failing tests** (`FisTests.cs`, MagazaTests'teki `Yeni()` kalıbıyla, `Data Source=:memory:`)
+- [ ] **Step 1: Failing tests** (`FisTests.cs`; `Yeni()` yardımcısı MagazaTests'teki gibi `Data Source=:memory:` ile)
 
 ```csharp
-[Fact] public void FisBilgisi_satirlari_ve_veresiye_musteriyi_doner()
-// 2 ürün (ŞİŞE 1250, BARDAK 300), müşteri "Ayşe", FisKaydet(..., musteriId)
-// Assert: Kalemler.Count == 2, Kalemler[0] == new FisKalemi("ŞİŞE", 2, 1250), MusteriAd == "Ayşe"
+[Fact] public void FisKalemleri_satis_satirlarini_doner()
+// ŞİŞE 1250 ve BARDAK 300 ürünleri; FisKaydet([ (şişe,2,1250), (bardak,1,300) ])
+// Assert: Kalemler == [new("ŞİŞE",2,1250), new("BARDAK",1,300)]; Tarih 19 karakter
 
-[Fact] public void FisBilgisi_geri_alinan_fis_hata_verir()
-// 2 satırlı fiş, GeriAl(fisId) (GeriAl bütün fişi iptal eder)
-// FisBilgisi(fisId) -> MagazaHatasi, Message == "Fiş bulunamadı"
-
-[Fact] public void FisBilgisi_iptal_veya_olmayan_fis_hata_verir()
-// VeresiyeIptal(fisId) sonrası FisBilgisi(fisId) -> MagazaHatasi, Message == "Fiş bulunamadı"
-// FisBilgisi(999) -> aynı hata
+[Fact] public void FisKalemleri_geri_alinmis_veya_olmayan_fis_hata_verir()
+// GeriAl(fisId) sonrası FisKalemleri(fisId) -> MagazaHatasi "Fiş bulunamadı"; FisKalemleri(999) -> aynı
 
 [Fact] public void FisMetni_baslik_kalemler_toplam_ve_son_satir()
-// f = new FisBilgisi("2026-12-02 15:01:09", null, [new("ŞİŞE", 2, 1250), new("BARDAK", 1, 300)])
-// l = Fis.FisMetni(f)
-// Assert: l[0].Trim() == "Utku Züccaciye"; l.Contains("02.12.2026 15:01") (başlığın altındaki satırda)
-// l içinde "ŞİŞE" satırı ve hemen arkasından "2 x 12,50" ile başlayıp "25,00" ile biten satır
-// l içinde "TOPLAM" ile başlayıp "28,00 TL" ile biten satır
-// l.Last().Trim() == "Bilgi fişidir, mali değeri yoktur"
-// l içinde "Veresiye" yok
-// l.All(s => s.Length <= 42)
-
-[Fact] public void FisMetni_veresiyede_musteri_adini_yazar()
-// MusteriAd "Ayşe" -> l.Contains("Veresiye: Ayşe")
+// l = Fis.FisMetni("2026-12-02 15:01:09", [new("ŞİŞE",2,1250), new("BARDAK",1,300)])
+// l[0].Trim()=="Utku Züccaciye"; l.Any(s=>s.Trim()=="02.12.2026 15:01")
+// "ŞİŞE" satırının hemen ardından gelen satır "2 x 12,50" içerir ve "25,00" ile biter
+// bir satır "TOPLAM" ile başlar ve "28,00 TL" ile biter
+// l.Last().Trim()=="Bilgi fişidir, mali değeri yoktur"
 
 [Fact] public void FisMetni_uzun_ad_ve_buyuk_tutar_42_karakteri_asmaz()
-// Ad = new string('A', 60), Adet 25, BirimKurus 123450
-// l.All(s => s.Length <= 42); l içinde "25 x 1234,50" ve "30862,50" geçer
+// [new(new string('A',60), 25, 123450)] -> l.All(s=>s.Length<=42); "25 x 1234,50" ve "30862,50" geçer
 ```
 
-- [ ] **Step 2: Run tests, see them fail**
+- [ ] **Step 2:** Kök dizinde `dotnet test --filter FisTests` çalıştır. Beklenen: derleme hatası, çünkü bu adları tanımlayan kod henüz yok.
 
-Run: `dotnet test --filter FisTests` (kökten)
-Expected: derleme hatası, `FisBilgisi` ve `Fis` tanımlı değil.
+- [ ] **Step 3: Veri ve metin**
 
-- [ ] **Step 3: Implement**
+`FisMetni` satırları şu sırayla üretir:
+1. Ortalanmış başlık.
+2. Ortalanmış `dd.MM.yyyy HH:mm` tarih.
+3. 42 tane `-`.
+4. Her kalem için iki satır: ad (42 karakterde kesilir), sonra sağa yaslı `"{adet} x {birim}"` … `"{tutar}"`.
+5. 42 tane `-`.
+6. `TOPLAM` … `"{toplam} TL"`, sağa yaslı.
+7. Boş satır.
+8. Ortalanmış son satır.
 
-`Magaza.FisBilgisi` yukarıdaki sorguyla. `Fis.FisMetni` şu sırayla satır üretir: ortalanmış başlık, ortalanmış `dd.MM.yyyy HH:mm` tarih, 42 tane `-`, her kalem için ad satırı (42'de kesilir) ve sağa yaslanmış `"{adet} x {birim}"` … `"{tutar}"` satırı, 42 tane `-`, `TOPLAM` … `"{toplam} TL"` (sağa yaslı), müşteri varsa `Veresiye: {ad}`, boş satır, ortalanmış son satır. Tutarı `fiyatYaz` ile aynı biçimde yazan özel bir `Tutar(long kurus)` yardımcısı ekle.
+Tutarlar özel bir `Tutar(long kurus)` yardımcısıyla `fiyatYaz` biçiminde yazılır.
 
-- [ ] **Step 4: Run tests, see them pass**
+- [ ] **Step 4:** Kökte `dotnet test` çalıştır. Beklenen: hepsi PASS.
 
-Run: `dotnet test` (kökten). Expected: hepsi PASS, eski testler dahil.
+- [ ] **Step 5: `Fis.Yazdir` ve API**
 
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/Dukkan/Fis.cs src/Dukkan/Magaza.cs tests/Dukkan.Tests/FisTests.cs
-git commit -m "feat: bilgi fişi verisi ve metni"
-```
-
-### Task 2: Yazdırma, API ve FİŞ YAZDIR düğmesi
-
-**Files:**
-- Modify: `src/Dukkan/Fis.cs`, `src/Dukkan/Api.cs`, `src/Dukkan/index.html`, `README.md`
-
-**Interfaces:**
-- Consumes: `Magaza.FisBilgisi(long)`, `Fis.FisMetni(FisBilgisi)` (Task 1)
-- Produces:
-  - `public static void Fis.Yazdir(IReadOnlyList<string> satirlar)`
-  - `POST /api/fis/{fisId:long}/yazdir` → 204. Hata olursa 400 `{hata}`.
-
-- [ ] **Step 1: `Fis.Yazdir`**
-
-`PrintDocument` varsayılan yazıcıyla kullanılır. `PrintController = new StandardPrintController()` ayarlanır, ekrana "Yazdırılıyor" penceresi çıkmaz. Yazı tipi `new Font("Consolas", 9)`. Satırlar `PrintPage` içinde `e.MarginBounds.Left`'ten değil `0`'dan başlayarak alt alta çizilir. Sayfa tek sayfadır, `HasMorePages = false`. Önce `PrinterSettings.IsValid` kontrol edilir, değilse `MagazaHatasi("Yazıcı bulunamadı")` atılır. `Print()` sırasında çıkan her istisna `MagazaHatasi("Fiş basılamadı: " + e.Message)` olarak yeniden atılır.
-
-- [ ] **Step 2: API**
-
-`Api.cs` içinde `/api/fis` eşlemesinin altına:
+- `PrintDocument` varsayılan yazıcıyla çalışır. `PrintController = new StandardPrintController()` olur, böylece "Yazdırılıyor" penceresi çıkmaz.
+- Yazı tipi `Consolas` 9. Satırlar x=0'dan başlayarak alt alta çizilir. Tek sayfa basılır.
+- `PrinterSettings.IsValid` değilse `MagazaHatasi("Yazıcı bulunamadı")` atılır.
+- `Print()` sırasında çıkan istisna `MagazaHatasi("Fiş basılamadı: " + e.Message)` olarak yeniden atılır.
+- `Api.cs` içinde `/api/fis` eşlemesinin altına:
 
 ```csharp
 app.MapPost("/api/fis/{fisId:long}/yazdir", (long fisId) =>
 {
-    Fis.Yazdir(Fis.FisMetni(m.FisBilgisi(fisId)));
+    var (tarih, kalemler) = m.FisKalemleri(fisId);
+    Fis.Yazdir(Fis.FisMetni(tarih, kalemler));
     return Results.NoContent();
 });
 ```
 
-- [ ] **Step 3: Ekran (`index.html`)**
+- [ ] **Step 6: Ekran (`index.html`)**
 
-- `let sonFisId = null;`
-- `satisBitir`, `/api/fis` yanıtındaki `fisId`'yi `sonFisId`'ye yazar. Bu satış ve veresiye için aynı yoldur.
-- `sepeteEkle` çağrılarıyla bir sepete ürün eklenince `sonFisId = null` olur ve ekran yeniden çizilir.
-- `ciz()` içinde, satış sekmesinde `sonFisId` doluyken `#hata`'nın altında `<button class="orta" id="fisYazdir">FİŞ YAZDIR</button>` görünür. Tıklama mevcut hata yakalama sarmalayıcısından geçer: `api('POST', '/api/fis/' + sonFisId + '/yazdir')`. Hata kırmızı yazılır. Basarken düğme kaybolmaz, aynı fiş yeniden basılabilir.
+- `let sonFisId = null;` tanımlanır.
+- `satisBitir`, `/api/fis` yanıtındaki `fisId`'yi `sonFisId`'ye yazar. Veresiye satış da bu yoldan geçer.
+- Bir sepete ürün eklenince `sonFisId = null` olur.
+- Satış sekmesinde `sonFisId` doluyken `#hata`'nın altında `<button class="orta" id="fisYazdir">FİŞ YAZDIR</button>` görünür.
+- Tıklama, mevcut hata yakalayan sarmalayıcıdan geçer ve `api('POST', '/api/fis/' + sonFisId + '/yazdir')` çağırır.
+- Basınca düğme kaybolmaz, aynı fiş yeniden basılabilir.
 
-- [ ] **Step 4: README**
+- [ ] **Step 7: README**
 
-"Önemli: `dukkan.db`" bölümünden sonra "## Fiş yazıcısı" başlığı ekle. Adımlar:
+"Önemli: `dukkan.db`" bölümünden sonra "## Fiş yazıcısı" başlığı açılır. İçindeki adımlar:
 - Rongta sürücüsü kurulur.
-- Windows Ayarlar > Yazıcılar'dan Rongta **varsayılan yazıcı** yapılır.
-- Sürücüde kâğıt 80 mm ve "kesme: belge sonunda" ayarlanır.
+- Windows Ayarlar > Yazıcılar bölümünden Rongta **varsayılan yazıcı** yapılır.
+- Sürücüde kâğıt 80 mm, kesme "belge sonunda" seçilir.
 - Kâğıt boyutu yanlışsa fiş kısa ya da kesik çıkar.
 
-- [ ] **Step 5: Derle ve testleri çalıştır**
+- [ ] **Step 8:** Kökte `dotnet build` ve `dotnet test` çalıştır. Beklenen: 0 hata, testlerin hepsi PASS.
 
-Run: `dotnet build` ve `dotnet test` (kökten). Expected: 0 hata, hepsi PASS.
+- [ ] **Step 9: Elle kontrol (yazıcının başında)**
 
-- [ ] **Step 6: Elle kontrol (kullanıcı ya da yazıcısı olan biri)**
-
-1. Programı açın, 2 ürünlük bir satış yapıp SATIŞI BİTİR'e basın. FİŞ YAZDIR görünmeli.
+1. 2 ürünlük bir satış yapın ve SATIŞI BİTİR'e basın. FİŞ YAZDIR düğmesi görünmeli.
 2. FİŞ YAZDIR'a basın. Fişte başlık, tarih, Türkçe harfler, adet × fiyat ve toplam doğru çıkmalı, kâğıt kesilmeli.
-3. Bir veresiye satış yapın ve fişini basın. Fişte `Veresiye: <ad>` satırı olmalı.
-4. Yazıcının kablosunu çıkarın ya da Windows'ta yazıcı yokken düğmeye basın. Kırmızı hata görünmeli, sonraki satış normal yapılabilmeli.
-5. Yeni sepete bir ürün okutun. FİŞ YAZDIR kaybolmalı.
+3. Yazıcı yokken düğmeye basın. Kırmızı hata çıkmalı ve sonraki satış normal yapılabilmeli.
+4. Yeni sepete bir ürün okutun. Düğme kaybolmalı.
 
-Yazıcı yoksa geliştirme bilgisayarında "Microsoft Print to PDF" varsayılan yapılarak 1-3 kontrol edilebilir. Bu durumda Rongta'da yapılan doğrulama "doğrulanmadı" olarak not edilir.
-
-- [ ] **Step 7: Commit**
+- [ ] **Step 10: Commit**
 
 ```bash
-git add src/Dukkan/Fis.cs src/Dukkan/Api.cs src/Dukkan/index.html README.md
-git commit -m "feat: FİŞ YAZDIR düğmesi ve yazdırma"
+git add src/Dukkan/Fis.cs src/Dukkan/Magaza.cs src/Dukkan/Api.cs src/Dukkan/index.html README.md tests/Dukkan.Tests/FisTests.cs
+git commit -m "feat: bilgi fişi (FİŞ YAZDIR)"
 ```

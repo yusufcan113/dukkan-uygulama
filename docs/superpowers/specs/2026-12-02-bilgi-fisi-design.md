@@ -19,8 +19,8 @@ Satışı bitirdikten sonra FİŞ YAZDIR'a basınca Rongta'dan dükkan adı, tar
 
 ## Tasarım
 - **Yazıcı:** Windows'un **varsayılan yazıcısı** kullanılır. Kurulumda Rongta varsayılan yapılır (README'ye bir adım eklenir). Yazıcı ayarı ekranı yok.
-- **Veri:** `Magaza.FisBilgisi(fisId)`, fişin iptal edilmemiş satırlarını döner: ürün adı, adet, birim fiyat, tarih ve veresiyeyse müşteri adı. Fiş yoksa ya da bütün satırları iptal edildiyse `MagazaHatasi` verir.
-- **Biçim:** Saf bir işlev, fişi sabit genişlikte metin satırlarına çevirir (`FisMetni`, birim testli). Her ürün için önce ad satırı, sonra sağa yaslı `2 x 12,50   25,00`. Altta TOPLAM satırı, veresiyeyse `Veresiye: <ad>`, en altta "Bilgi fişidir, mali değeri yoktur". Tutar biçimi mevcut `Metin` yardımcılarıyla aynı olur.
+- **Veri:** `Magaza.FisBilgisi(fisId)`, fişin iptal edilmemiş satırlarını döner: ürün adı, adet, birim fiyat ve tarih. (Kullanıcı kararı: veresiye müşteri adı fişe yazılmaz.) Fiş yoksa ya da bütün satırları iptal edildiyse `MagazaHatasi` verir.
+- **Biçim:** Saf bir işlev, fişi sabit genişlikte metin satırlarına çevirir (`FisMetni`, birim testli). Her ürün için önce ad satırı, sonra sağa yaslı `2 x 12,50   25,00`. Altta TOPLAM satırı, en altta "Bilgi fişidir, mali değeri yoktur". Tutar biçimi mevcut `Metin` yardımcılarıyla aynı olur.
 - **Basma:** `POST /api/fis/{id}/yazdir` isteği satırları `PrintDocument` ile sabit genişlikli bir yazı tipinde (Consolas) basar. `StandardPrintController` kullanılır, ekrana "Yazdırılıyor" penceresi çıkmaz. Yazıcı yoksa hata 400 döner ve ekrandaki mevcut hata yerinde görünür.
 - **Ekran:** `satisBitir` dönen fiş numarasını saklar, FİŞ YAZDIR düğmesi görünür. Yeni bir sepete ürün eklenince düğme kaybolur.
 
