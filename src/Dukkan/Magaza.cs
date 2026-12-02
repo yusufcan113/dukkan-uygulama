@@ -52,13 +52,16 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            var n = Metin.Normalize(metin ?? "");
-            if (n.Length == 0) return [];
+            // Her kelime adın içinde, sırası önemsiz: "titiz fırça" -> "TİTİZ WC FIRÇA".
+            var kelimeler = Metin.Normalize(metin ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (kelimeler.Length == 0) return [];
+            var kosul = string.Join(" AND ", kelimeler.Select((_, i) => $"ad_arama LIKE @p{i} ESCAPE '\\'"));
             return Liste(
-                $"SELECT {Kolonlar} FROM urun WHERE pasif=0 AND ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT @l",
+                $"SELECT {Kolonlar} FROM urun WHERE pasif=0 AND {kosul} ORDER BY ad LIMIT @l",
                 cmd =>
                 {
-                    cmd.Parameters.AddWithValue("@p", "%" + Metin.LikeKacis(n) + "%");
+                    for (int i = 0; i < kelimeler.Length; i++)
+                        cmd.Parameters.AddWithValue("@p" + i, "%" + Metin.LikeKacis(kelimeler[i]) + "%");
                     cmd.Parameters.AddWithValue("@l", limit);
                 });
         }

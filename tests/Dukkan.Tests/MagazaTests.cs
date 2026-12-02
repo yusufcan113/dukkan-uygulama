@@ -21,6 +21,15 @@ public class MagazaTests
     }
 
     [Fact]
+    public void AdaGoreAra_kelimeleri_ayri_ayri_ve_sirasiz_arar()
+    {
+        var m = Yeni(); m.YeniUrun(null, "TİTİZ WC FIRÇA", 1000); m.YeniUrun(null, "TİTİZ KOVA", 1000);
+        Assert.Equal("TİTİZ WC FIRÇA", Assert.Single(m.AdaGoreAra("titiz fırça")).Ad);
+        Assert.Single(m.AdaGoreAra("fırça  titiz"));
+        Assert.Equal(2, m.AdaGoreAra("titiz").Count);
+    }
+
+    [Fact]
     public void AdaGoreAra_joker_karakterleri_harfiyen_arar()
     {
         var m = Yeni(); m.YeniUrun(null, "A_B KUTU", 100); m.YeniUrun(null, "AXB KUTU", 100);
