@@ -302,8 +302,8 @@ public class MagazaTests
         m.GeriAl(m.Son("satis")!.HareketId);
         var r = m.SatisRaporu();
         Assert.Equal(2, r.Count);
-        Assert.Equal(new GunToplam(DateTime.Now.ToString("yyyy-MM-dd"), 300, 120, 0), r[0]);
-        Assert.Equal(new GunToplam("2026-11-30", 250, 70, 0), r[1]);
+        Assert.Equal(new GunToplam(DateTime.Now.ToString("yyyy-MM-dd"), 300, 120, 0, 0, 0), r[0]);
+        Assert.Equal(new GunToplam("2026-11-30", 250, 70, 0, 0, 0), r[1]);
     }
 
     [Fact]
@@ -323,5 +323,185 @@ public class MagazaTests
         m.FisKaydet([new(a, 1, 700), new(b, 1, 500)]);
         var g = m.SatisRaporu()[0];
         Assert.Equal((1200L, 900L, 1L), (g.SatisKurus, g.KarKurus, g.AlissizSatir));
+    }
+
+    [Fact]
+    public void YeniMusteri_ad_bos_reddedilir()
+    {
+        var m = Yeni();
+        Assert.Throws<MagazaHatasi>(() => m.YeniMusteri("  ", null));
+    }
+
+    [Fact]
+    public void MusteriAra_ad_turkce_ve_telefon_rakamla()
+    {
+        var m = Yeni(); m.YeniMusteri("Işık Yılmaz", "0532 111 22 33");
+        Assert.Single(m.MusteriAra("ışık"));
+        Assert.Single(m.MusteriAra("1112233"));
+        Assert.Empty(m.MusteriAra(""));
+    }
+
+    [Fact]
+    public void FisKaydet_veresiye_borca_yazilir_stok_duser()
+    {
+        var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+        var mId = m.YeniMusteri("Işık Yılmaz", null);
+        m.FisKaydet([new(u, 2, 1000)], mId);
+        Assert.Equal(2000, m.MusteriAra("ışık")[0].BorcKurus);
+        Assert.Equal(3, m.Getir(u).Stok);
+        m.FisKaydet([new(u, 1, 1000)]);
+        Assert.Equal(2000, m.MusteriAra("ışık")[0].BorcKurus);
+    }
+
+    [Fact]
+    public void FisKaydet_olmayan_musteri_reddedilir()
+    {
+        var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(u, 1, 1000)], 999));
+        Assert.Equal(5, m.Getir(u).Stok);
+    }
+
+    static string Bugun(int gun = 0) => DateTime.Now.AddDays(gun).ToString("yyyy-MM-dd");
+
+    [Fact]
+    public void OdemeAl_fazla_sifir_eksi_reddedilir()
+    {
+        var m = Yeni(); var mId = m.YeniMusteri("A", null);
+        m.AcilisBorcu(mId, 2000, null, null);
+        Assert.Throws<MagazaHatasi>(() => m.OdemeAl(mId, 2001));
+        Assert.Throws<MagazaHatasi>(() => m.OdemeAl(mId, 0));
+        Assert.Throws<MagazaHatasi>(() => m.OdemeAl(mId, -5));
+        m.OdemeAl(mId, 2000);
+        Assert.Equal(0, m.MusteriDetay(mId).BorcKurus);
+    }
+
+    [Fact]
+    public void AcilisBorcu_bozuk_ve_ileri_tarih_reddedilir()
+    {
+        var m = Yeni(); var mId = m.YeniMusteri("A", null);
+        Assert.Throws<MagazaHatasi>(() => m.AcilisBorcu(mId, 100, "2026-13-01", null));
+        Assert.Throws<MagazaHatasi>(() => m.AcilisBorcu(mId, 100, "abc", null));
+        Assert.Throws<MagazaHatasi>(() => m.AcilisBorcu(mId, 100, Bugun(1), null));
+        m.AcilisBorcu(mId, 100, "2026-01-15", "eski defter");
+        var s = Assert.Single(m.MusteriDetay(mId).Satirlar);
+        Assert.Equal(("2026-01-15 00:00:00", "acilis", "eski defter"), (s.Tarih, s.Tur, s.Aciklama));
+    }
+
+    [Fact]
+    public void BorcTarihi_odeme_en_eski_kalemden_duser()
+    {
+        var m = Yeni(); var mId = m.YeniMusteri("A", null);
+        m.AcilisBorcu(mId, 1000, "2026-01-01", null);
+        m.AcilisBorcu(mId, 500, "2026-02-01", null);
+        Assert.StartsWith("2026-01-01", m.MusteriDetay(mId).BorcTarihi);
+        m.OdemeAl(mId, 1000);
+        Assert.StartsWith("2026-02-01", m.MusteriDetay(mId).BorcTarihi);
+        m.OdemeAl(mId, 500);
+        var d = m.MusteriDetay(mId);
+        Assert.Null(d.BorcTarihi);
+        Assert.Equal(0, d.BorcKurus);
+    }
+
+    [Fact]
+    public void BorcListesi_en_eski_borc_ustte_borcsuz_altta()
+    {
+        var m = Yeni();
+        var a = m.YeniMusteri("A", null); var b = m.YeniMusteri("B", null); m.YeniMusteri("C", null);
+        m.AcilisBorcu(a, 100, "2026-03-01", null);
+        m.AcilisBorcu(b, 100, "2026-01-01", null);
+        Assert.Equal(["B", "A", "C"], m.BorcListesi().Select(x => x.Ad));
+        Assert.StartsWith("2026-03-01", m.MusteriAra("A")[0].BorcTarihi);
+    }
+
+    [Fact]
+    public void BorcIptal_odemeyi_geri_alir_ikinci_kez_reddedilir()
+    {
+        var m = Yeni(); var mId = m.YeniMusteri("A", null);
+        m.AcilisBorcu(mId, 1000, null, null);
+        var o = m.OdemeAl(mId, 400);
+        Assert.Equal(600, m.MusteriDetay(mId).BorcKurus);
+        m.BorcIptal(o);
+        var d = m.MusteriDetay(mId);
+        Assert.Equal(1000, d.BorcKurus);
+        Assert.DoesNotContain(d.Satirlar, s => s.Tur == "odeme");
+        Assert.Throws<MagazaHatasi>(() => m.BorcIptal(o));
+        Assert.Throws<MagazaHatasi>(() => m.BorcIptal(999));
+    }
+
+    [Fact]
+    public void VeresiyeIptal_eski_fis_stok_ve_borc_geri_gelir()
+    {
+        var m = Yeni(); var u1 = m.YeniUrun("1", "A", 1000); var u2 = m.YeniUrun("2", "B", 300);
+        m.MalGirisi(u1, 5, null); m.MalGirisi(u2, 5, null);
+        var mId = m.YeniMusteri("A", null);
+        var fis = m.FisKaydet([new(u1, 2, 1000), new(u2, 1, 300)], mId);
+        var normal = m.FisKaydet([new(u1, 1, 1000)]);
+        m.VeresiyeIptal(fis);
+        Assert.Equal((4L, 5L), (m.Getir(u1).Stok, m.Getir(u2).Stok));
+        Assert.Equal(0, m.MusteriDetay(mId).BorcKurus);
+        Assert.Equal(1000, m.SatisRaporu()[0].SatisKurus);
+        Assert.Throws<MagazaHatasi>(() => m.VeresiyeIptal(fis));
+        Assert.Throws<MagazaHatasi>(() => m.VeresiyeIptal(normal));
+        Assert.Equal(4, m.Getir(u1).Stok);
+    }
+
+    [Fact]
+    public void GeriAl_ve_VeresiyeIptal_ayni_fise_stoku_bir_kez_iade_eder()
+    {
+        foreach (var once in new[] { true, false })
+        {
+            var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+            var fis = m.FisKaydet([new(u, 2, 1000)], m.YeniMusteri("A", null));
+            if (once) { m.GeriAl(fis); Assert.Throws<MagazaHatasi>(() => m.VeresiyeIptal(fis)); }
+            else { m.VeresiyeIptal(fis); Assert.Throws<MagazaHatasi>(() => m.GeriAl(fis)); }
+            Assert.Equal(5, m.Getir(u).Stok);
+        }
+    }
+
+    [Fact]
+    public void GeriAl_veresiye_borctan_duser()
+    {
+        var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); var mId = m.YeniMusteri("A", null);
+        var fis = m.FisKaydet([new(u, 2, 1000)], mId);
+        m.GeriAl(fis);
+        var d = m.MusteriDetay(mId);
+        Assert.Equal(0, d.BorcKurus);
+        Assert.Empty(d.Satirlar);
+    }
+
+    [Fact]
+    public void MusteriDetay_satirlari_tarih_sirasiyla()
+    {
+        var m = Yeni(); var u1 = m.YeniUrun("1", "A", 1000); var u2 = m.YeniUrun("2", "B", 300);
+        var mId = m.YeniMusteri("A", null);
+        m.AcilisBorcu(mId, 500, "2026-01-01", null);
+        var fis = m.FisKaydet([new(u1, 2, 1000), new(u2, 1, 300)], mId);
+        m.OdemeAl(mId, 100);
+        var d = m.MusteriDetay(mId);
+        Assert.Equal(["acilis", "veresiye", "veresiye", "odeme"], d.Satirlar.Select(s => s.Tur));
+        Assert.Equal(("A", 2L, 2000L, fis), (d.Satirlar[1].UrunAd, d.Satirlar[1].Adet!.Value, d.Satirlar[1].TutarKurus, d.Satirlar[1].FisId!.Value));
+        Assert.Equal(("B", 1L), (d.Satirlar[2].UrunAd, d.Satirlar[2].Adet!.Value));
+        Assert.NotNull(d.Satirlar[3].BorcId);
+        Assert.Equal(2700, d.BorcKurus);
+    }
+
+    [Fact]
+    public void SatisRaporu_veresiye_ve_tahsilat_ayri()
+    {
+        var c = Db.Ac("Data Source=:memory:"); Db.SemaOlustur(c); var m = new Magaza(c);
+        var u = m.YeniUrun("1", "A", 100); var mId = m.YeniMusteri("A", null);
+        m.FisKaydet([new(u, 1, 1000)]);
+        m.FisKaydet([new(u, 1, 500)], mId);
+        m.OdemeAl(mId, 200);
+        var eski = m.OdemeAl(mId, 200);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = $"UPDATE borc SET tarih='2026-11-30 10:00:00' WHERE id={eski}";
+            cmd.ExecuteNonQuery();
+        }
+        var r = m.SatisRaporu();
+        Assert.Equal(2, r.Count);
+        Assert.Equal((Bugun(), 1500L, 500L, 200L), (r[0].Gun, r[0].SatisKurus, r[0].VeresiyeKurus, r[0].TahsilatKurus));
+        Assert.Equal(("2026-11-30", 0L, 0L, 200L), (r[1].Gun, r[1].SatisKurus, r[1].VeresiyeKurus, r[1].TahsilatKurus));
     }
 }

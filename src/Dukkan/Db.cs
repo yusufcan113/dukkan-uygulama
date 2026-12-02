@@ -45,7 +45,24 @@ public static class Db
               fis_id INTEGER NULL,              -- aynı sepetteki satışlar
               alis_kurus INTEGER NULL,          -- satis: o anki alış fiyatı
               eski_alis_kurus INTEGER NULL,     -- giris ile alış değiştiyse
-              yeni_alis_kurus INTEGER NULL
+              yeni_alis_kurus INTEGER NULL,
+              musteri_id INTEGER NULL           -- satis: veresiye ise müşteri
+            );
+            CREATE TABLE IF NOT EXISTS musteri (
+              id INTEGER PRIMARY KEY,
+              ad TEXT NOT NULL,
+              ad_arama TEXT NOT NULL,
+              telefon TEXT NULL,
+              olusturma TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS borc (
+              id INTEGER PRIMARY KEY,
+              tarih TEXT NOT NULL,
+              musteri_id INTEGER NOT NULL REFERENCES musteri(id),
+              tur TEXT NOT NULL CHECK (tur IN ('acilis','odeme')),
+              tutar_kurus INTEGER NOT NULL CHECK (tutar_kurus > 0),
+              aciklama TEXT NULL,
+              iptal_tarih TEXT NULL
             );
             """;
         cmd.ExecuteNonQuery();
@@ -55,11 +72,14 @@ public static class Db
         cmd.CommandText = "PRAGMA table_info(hareket)";
         using (var r = cmd.ExecuteReader())
             while (r.Read()) mevcut.Add(r.GetString(1));
-        foreach (var sutun in new[] { "fis_id", "alis_kurus", "eski_alis_kurus", "yeni_alis_kurus" })
+        foreach (var sutun in new[] { "fis_id", "alis_kurus", "eski_alis_kurus", "yeni_alis_kurus", "musteri_id" })
         {
             if (mevcut.Contains(sutun)) continue;
             cmd.CommandText = $"ALTER TABLE hareket ADD COLUMN {sutun} INTEGER NULL";
             cmd.ExecuteNonQuery();
         }
+        // Borç listesi müşteri başına hareketi tarar; indexsiz bir yıllık veride ~2 sn kasa kilitlenir.
+        cmd.CommandText = "CREATE INDEX IF NOT EXISTS ix_hareket_musteri ON hareket(musteri_id)";
+        cmd.ExecuteNonQuery();
     }
 }

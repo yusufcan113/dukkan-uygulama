@@ -9,7 +9,15 @@ public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, lo
 
 public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
-public record GunToplam(string Gun, long SatisKurus, long KarKurus, long AlissizSatir);
+public record Musteri(long Id, string Ad, string? Telefon);
+
+public record MusteriOzet(long Id, string Ad, string? Telefon, long BorcKurus, string? BorcTarihi);
+
+public record GunToplam(string Gun, long SatisKurus, long KarKurus, long AlissizSatir, long VeresiyeKurus, long TahsilatKurus);
+
+public record DetaySatiri(string Tarih, string Tur, long? BorcId, long? FisId, string? UrunAd, long? Adet, long TutarKurus, string? Aciklama);
+
+public record MusteriDetayi(Musteri Musteri, long BorcKurus, string? BorcTarihi, List<DetaySatiri> Satirlar);
 
 public class MagazaHatasi(string mesaj) : Exception(mesaj);
 
@@ -127,7 +135,7 @@ public class Magaza(SqliteConnection c)
         }
     }
 
-    public long FisKaydet(IReadOnlyList<FisSatiri> satirlar)
+    public long FisKaydet(IReadOnlyList<FisSatiri> satirlar, long? musteriId = null)
     {
         lock (_kilit)
         {
@@ -140,16 +148,17 @@ public class Magaza(SqliteConnection c)
                 if (s.BirimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
                 if (Getir(s.UrunId).Pasif) throw new MagazaHatasi("Bu ürün pasif");
             }
+            if (musteriId is { } mId) MusteriGetir(mId);
             using var tx = c.BeginTransaction();
             long? fisId = null;
             var t = Simdi(); // fişin bütün satırları aynı tarihi taşır
             foreach (var s in satirlar)
             {
                 Calistir(tx, """
-                    INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id)
-                    SELECT @t, id, 'satis', @a, @b, alis_kurus, @f FROM urun WHERE id=@u
+                    INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id, musteri_id)
+                    SELECT @t, id, 'satis', @a, @b, alis_kurus, @f, @m FROM urun WHERE id=@u
                     """,
-                    ("@t", t), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId));
+                    ("@t", t), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId), ("@m", musteriId));
                 if (fisId is null)
                 {
                     // fis_id = fişin ilk satırının id'si.
@@ -268,11 +277,7 @@ public class Magaza(SqliteConnection c)
                 adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8); alisDegisti = !r.IsDBNull(9); anahtar = r.GetInt64(10);
             }
             if (tur == "satis")
-                // Fişin bütün satırları (fis_id'siz eski satışta yalnız kendisi) geri alınır.
-                Calistir(tx, """
-                    UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
-                    WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
-                    """, ("@k", anahtar));
+                FisStokIade(tx, anahtar);
             else
                 Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", tur == "giris" ? -adet : -(yeniStok - eskiStok)), ("@u", urunId));
             if (tur == "giris" && eskiFiyat.HasValue)
@@ -285,23 +290,283 @@ public class Magaza(SqliteConnection c)
         }
     }
 
+    // Kilit altında: yedek sırasında satış yazılmasın.
+    public string? Yedekle(string klasor)
+    {
+        lock (_kilit) return Yedek.Al(c, klasor, DateTime.Now);
+    }
+
+    // Fişin bütün satırları (fis_id'siz eski satışta yalnız kendisi): her ürün kendi adedi kadar stoka döner.
+    void FisStokIade(SqliteTransaction tx, long anahtar) => Calistir(tx, """
+        UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
+        WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
+        """, ("@k", anahtar));
+
     public List<GunToplam> SatisRaporu()
     {
         lock (_kilit)
         {
             using var cmd = c.CreateCommand();
             // Kâr satış anındaki alış ile; alışsız satırın maliyeti 0 sayılır, AlissizSatir ile ayrıca bildirilir.
+            // Satışsız ama ödemeli gün de listelensin: günler satış ve ödeme günlerinin birleşimi.
             cmd.CommandText = """
-                SELECT substr(tarih,1,10) AS gun, SUM(adet * birim_kurus),
-                  SUM(adet * (birim_kurus - COALESCE(alis_kurus,0))),
-                  SUM(COALESCE(alis_kurus,0) = 0)
-                FROM hareket WHERE tur='satis' AND iptal_tarih IS NULL
-                GROUP BY gun ORDER BY gun DESC
+                WITH s AS (
+                  SELECT substr(tarih,1,10) AS gun, SUM(adet * birim_kurus) AS satis,
+                    SUM(adet * (birim_kurus - COALESCE(alis_kurus,0))) AS kar,
+                    SUM(COALESCE(alis_kurus,0) = 0) AS alissiz,
+                    SUM(CASE WHEN musteri_id IS NOT NULL THEN adet * birim_kurus ELSE 0 END) AS veresiye
+                  FROM hareket WHERE tur='satis' AND iptal_tarih IS NULL GROUP BY gun),
+                o AS (
+                  SELECT substr(tarih,1,10) AS gun, SUM(tutar_kurus) AS tahsilat
+                  FROM borc WHERE tur='odeme' AND iptal_tarih IS NULL GROUP BY gun)
+                SELECT g.gun, COALESCE(s.satis,0), COALESCE(s.kar,0), COALESCE(s.alissiz,0), COALESCE(s.veresiye,0), COALESCE(o.tahsilat,0)
+                FROM (SELECT gun FROM s UNION SELECT gun FROM o) g
+                LEFT JOIN s ON s.gun = g.gun LEFT JOIN o ON o.gun = g.gun
+                ORDER BY g.gun DESC
                 """;
             using var r = cmd.ExecuteReader();
             var sonuc = new List<GunToplam>();
-            while (r.Read()) sonuc.Add(new(r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3)));
+            while (r.Read()) sonuc.Add(new(r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5)));
             return sonuc;
+        }
+    }
+
+    static (string Ad, object Telefon) MusteriDogrula(string? ad, string? telefon)
+    {
+        ad = (ad ?? "").Trim();
+        if (ad.Length == 0) throw new MagazaHatasi("Müşteri adı boş olamaz");
+        telefon = (telefon ?? "").Trim();
+        return (ad, telefon.Length == 0 ? DBNull.Value : telefon);
+    }
+
+    Musteri MusteriGetir(long id)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT id, ad, telefon FROM musteri WHERE id=@i";
+        cmd.Parameters.AddWithValue("@i", id);
+        using var r = cmd.ExecuteReader();
+        return r.Read()
+            ? new Musteri(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2))
+            : throw new MagazaHatasi("Müşteri bulunamadı");
+    }
+
+    // Borç saklanmaz: iptalsiz veresiye satışlar + açılış − ödeme.
+    long Borc(long musteriId)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT COALESCE((SELECT SUM(adet * birim_kurus) FROM hareket WHERE tur='satis' AND musteri_id=@m AND iptal_tarih IS NULL), 0)
+                 + COALESCE((SELECT SUM(CASE tur WHEN 'acilis' THEN tutar_kurus ELSE -tutar_kurus END) FROM borc WHERE musteri_id=@m AND iptal_tarih IS NULL), 0)
+            """;
+        cmd.Parameters.AddWithValue("@m", musteriId);
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    public long YeniMusteri(string? ad, string? telefon)
+    {
+        lock (_kilit)
+        {
+            var (a, t) = MusteriDogrula(ad, telefon);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO musteri (ad, ad_arama, telefon, olusturma) VALUES (@ad, @arama, @tel, @t);
+                SELECT last_insert_rowid();
+                """;
+            cmd.Parameters.AddWithValue("@ad", a);
+            cmd.Parameters.AddWithValue("@arama", Metin.Normalize(a));
+            cmd.Parameters.AddWithValue("@tel", t);
+            cmd.Parameters.AddWithValue("@t", Simdi());
+            return (long)cmd.ExecuteScalar()!;
+        }
+    }
+
+    public void MusteriDuzenle(long id, string? ad, string? telefon)
+    {
+        lock (_kilit)
+        {
+            var (a, t) = MusteriDogrula(ad, telefon);
+            MusteriGetir(id);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE musteri SET ad=@ad, ad_arama=@arama, telefon=@tel WHERE id=@i";
+            cmd.Parameters.AddWithValue("@ad", a);
+            cmd.Parameters.AddWithValue("@arama", Metin.Normalize(a));
+            cmd.Parameters.AddWithValue("@tel", t);
+            cmd.Parameters.AddWithValue("@i", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public List<MusteriOzet> MusteriAra(string? q)
+    {
+        lock (_kilit)
+        {
+            q = (q ?? "").Trim();
+            if (q.Length == 0) return [];
+            var rakam = q.Replace(" ", "").Replace("-", "");
+            var telefonla = rakam.Length >= 3 && rakam.All(char.IsAsciiDigit);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = telefonla
+                ? "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20"
+                : "SELECT id, ad, telefon FROM musteri WHERE ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT 20";
+            cmd.Parameters.AddWithValue("@p", "%" + (telefonla ? rakam : Metin.LikeKacis(Metin.Normalize(q))) + "%");
+            return Ozetler(cmd);
+        }
+    }
+
+    List<MusteriOzet> Ozetler(SqliteCommand cmd)
+    {
+        var bulunan = new List<Musteri>();
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) bulunan.Add(new(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+        return bulunan.Select(x => new MusteriOzet(x.Id, x.Ad, x.Telefon, Borc(x.Id), BorcTarihi(x.Id))).ToList();
+    }
+
+    // FIFO: ödemeler en eski kalemden düşer; kapanmamış ilk kalemin tarihi döner.
+    string? BorcTarihi(long musteriId)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT tarih, tutar FROM (
+              SELECT MIN(tarih) AS tarih, SUM(adet * birim_kurus) AS tutar FROM hareket
+              WHERE tur='satis' AND musteri_id=@m AND iptal_tarih IS NULL GROUP BY COALESCE(fis_id, id)
+              UNION ALL
+              SELECT tarih, tutar_kurus FROM borc WHERE tur='acilis' AND musteri_id=@m AND iptal_tarih IS NULL)
+            ORDER BY tarih;
+            SELECT COALESCE(SUM(tutar_kurus), 0) FROM borc WHERE tur='odeme' AND musteri_id=@m AND iptal_tarih IS NULL;
+            """;
+        cmd.Parameters.AddWithValue("@m", musteriId);
+        using var r = cmd.ExecuteReader();
+        var kalemler = new List<(string Tarih, long Tutar)>();
+        while (r.Read()) kalemler.Add((r.GetString(0), r.GetInt64(1)));
+        r.NextResult(); r.Read();
+        var kalan = r.GetInt64(0);
+        foreach (var (t, tutar) in kalemler)
+        {
+            if (kalan < tutar) return t;
+            kalan -= tutar;
+        }
+        return null;
+    }
+
+    const long AzamiTutar = 1_000_000_000;
+
+    static void TutarDogrula(long tutarKurus)
+    {
+        if (tutarKurus <= 0) throw new MagazaHatasi("Tutar sıfırdan büyük olmalı");
+        if (tutarKurus > AzamiTutar) throw new MagazaHatasi("Tutar çok büyük");
+    }
+
+    long BorcEkle(long musteriId, string tur, long tutarKurus, string tarih, string? aciklama)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO borc (tarih, musteri_id, tur, tutar_kurus, aciklama) VALUES (@t, @m, @tur, @k, @a);
+            SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("@t", tarih);
+        cmd.Parameters.AddWithValue("@m", musteriId);
+        cmd.Parameters.AddWithValue("@tur", tur);
+        cmd.Parameters.AddWithValue("@k", tutarKurus);
+        var a = (aciklama ?? "").Trim();
+        cmd.Parameters.AddWithValue("@a", a.Length == 0 ? DBNull.Value : a);
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    public long AcilisBorcu(long musteriId, long tutarKurus, string? gun, string? aciklama)
+    {
+        lock (_kilit)
+        {
+            TutarDogrula(tutarKurus);
+            var bugun = DateTime.Today;
+            var g = bugun;
+            if (!string.IsNullOrWhiteSpace(gun)
+                && !DateTime.TryParseExact(gun.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out g))
+                throw new MagazaHatasi("Tarih geçersiz");
+            if (g > bugun) throw new MagazaHatasi("İleri tarih girilemez");
+            MusteriGetir(musteriId);
+            return BorcEkle(musteriId, "acilis", tutarKurus, g.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " 00:00:00", aciklama);
+        }
+    }
+
+    public long OdemeAl(long musteriId, long tutarKurus)
+    {
+        lock (_kilit)
+        {
+            TutarDogrula(tutarKurus);
+            MusteriGetir(musteriId);
+            var borc = Borc(musteriId);
+            if (tutarKurus > borc)
+                throw new MagazaHatasi($"Borç {(borc / 100m).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',')} TL, fazla ödeme alınamaz");
+            return BorcEkle(musteriId, "odeme", tutarKurus, Simdi(), null);
+        }
+    }
+
+    public void BorcIptal(long borcId)
+    {
+        lock (_kilit)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE borc SET iptal_tarih=@t WHERE id=@i AND iptal_tarih IS NULL";
+            cmd.Parameters.AddWithValue("@t", Simdi());
+            cmd.Parameters.AddWithValue("@i", borcId);
+            if (cmd.ExecuteNonQuery() == 0) throw new MagazaHatasi("Kayıt bulunamadı");
+        }
+    }
+
+    public void VeresiyeIptal(long fisId)
+    {
+        lock (_kilit)
+        {
+            using var tx = c.BeginTransaction();
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = "SELECT COUNT(*) FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k AND musteri_id IS NOT NULL AND iptal_tarih IS NULL";
+                cmd.Parameters.AddWithValue("@k", fisId);
+                if ((long)cmd.ExecuteScalar()! == 0) throw new MagazaHatasi("Kayıt bulunamadı");
+            }
+            FisStokIade(tx, fisId);
+            Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE tur='satis' AND COALESCE(fis_id, id)=@k", ("@t", Simdi()), ("@k", fisId));
+            tx.Commit();
+        }
+    }
+
+    public List<MusteriOzet> BorcListesi()
+    {
+        lock (_kilit)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "SELECT id, ad, telefon FROM musteri ORDER BY ad";
+            // OrderBy kararlı: eşitlerde SQL'in ad sırası kalır.
+            return Ozetler(cmd)
+                .OrderBy(x => x.BorcKurus <= 0)
+                .ThenBy(x => x.BorcKurus > 0 ? x.BorcTarihi : null, StringComparer.Ordinal)
+                .ToList();
+        }
+    }
+
+    public MusteriDetayi MusteriDetay(long id)
+    {
+        lock (_kilit)
+        {
+            var m = MusteriGetir(id);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                SELECT h.tarih, 'veresiye', NULL, h.fis_id, u.ad, h.adet, h.adet * h.birim_kurus, NULL, 0 AS kaynak, h.id
+                FROM hareket h JOIN urun u ON u.id = h.urun_id
+                WHERE h.tur='satis' AND h.musteri_id=@m AND h.iptal_tarih IS NULL
+                UNION ALL
+                SELECT tarih, tur, id, NULL, NULL, NULL, tutar_kurus, aciklama, 1, id
+                FROM borc WHERE musteri_id=@m AND iptal_tarih IS NULL
+                ORDER BY 1, 9, 10
+                """;
+            cmd.Parameters.AddWithValue("@m", id);
+            var satirlar = new List<DetaySatiri>();
+            using (var r = cmd.ExecuteReader())
+                while (r.Read())
+                    satirlar.Add(new(r.GetString(0), r.GetString(1), Lg(r, 2), Lg(r, 3), r.IsDBNull(4) ? null : r.GetString(4),
+                        Lg(r, 5), r.GetInt64(6), r.IsDBNull(7) ? null : r.GetString(7)));
+            return new(m, Borc(id), BorcTarihi(id), satirlar);
         }
     }
 }

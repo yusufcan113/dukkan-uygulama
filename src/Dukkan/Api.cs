@@ -4,7 +4,10 @@ namespace Dukkan;
 
 public record UrunYeni(string? Barkod, string Ad, long SatisKurus, long? AlisKurus);
 public record UrunGuncel(string? Barkod, string Ad, long SatisKurus, long Stok, bool Pasif, long? AlisKurus);
-public record FisIstek(List<FisSatiri> Satirlar);
+public record FisIstek(List<FisSatiri> Satirlar, long? MusteriId = null);
+public record MusteriIstek(string? Ad, string? Telefon);
+public record OdemeIstek(long TutarKurus);
+public record AcilisIstek(long TutarKurus, string? Gun, string? Aciklama);
 public record GirisIstek(long UrunId, long Adet, long? YeniFiyatKurus, long? YeniAlisKurus);
 
 public static class Api
@@ -36,7 +39,28 @@ public static class Api
             m.Duzenle(id, u.Barkod, u.Ad, u.SatisKurus, u.Stok, u.Pasif, u.AlisKurus);
             return Results.NoContent();
         });
-        app.MapPost("/api/fis", (FisIstek f) => new { fisId = m.FisKaydet(f.Satirlar) });
+        app.MapPost("/api/fis", (FisIstek f) => new { fisId = m.FisKaydet(f.Satirlar, f.MusteriId) });
+        app.MapGet("/api/musteri", (string? q) => m.MusteriAra(q));
+        app.MapPost("/api/musteri", (MusteriIstek i) => new { id = m.YeniMusteri(i.Ad, i.Telefon) });
+        app.MapPut("/api/musteri/{id:long}", (long id, MusteriIstek i) =>
+        {
+            m.MusteriDuzenle(id, i.Ad, i.Telefon);
+            return Results.NoContent();
+        });
+        app.MapGet("/api/borclar", () => m.BorcListesi());
+        app.MapGet("/api/musteri/{id:long}", (long id) => m.MusteriDetay(id));
+        app.MapPost("/api/musteri/{id:long}/odeme", (long id, OdemeIstek i) => new { id = m.OdemeAl(id, i.TutarKurus) });
+        app.MapPost("/api/musteri/{id:long}/acilis", (long id, AcilisIstek i) => new { id = m.AcilisBorcu(id, i.TutarKurus, i.Gun, i.Aciklama) });
+        app.MapPost("/api/borc-iptal/{id:long}", (long id) =>
+        {
+            m.BorcIptal(id);
+            return Results.NoContent();
+        });
+        app.MapPost("/api/veresiye-iptal/{fisId:long}", (long fisId) =>
+        {
+            m.VeresiyeIptal(fisId);
+            return Results.NoContent();
+        });
         app.MapPost("/api/giris", (GirisIstek g) => new { stok = m.MalGirisi(g.UrunId, g.Adet, g.YeniFiyatKurus, g.YeniAlisKurus) });
         app.MapGet("/api/son", (string? sekme) =>
             m.Son(sekme ?? "") is { } s ? Results.Ok(s) : Results.NoContent());
