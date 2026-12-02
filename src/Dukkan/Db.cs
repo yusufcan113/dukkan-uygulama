@@ -41,9 +41,25 @@ public static class Db
               yeni_stok INTEGER NULL,           -- duzeltme
               eski_fiyat_kurus INTEGER NULL,    -- giris ile fiyat değiştiyse
               yeni_fiyat_kurus INTEGER NULL,
-              iptal_tarih TEXT NULL
+              iptal_tarih TEXT NULL,
+              fis_id INTEGER NULL,              -- aynı sepetteki satışlar
+              alis_kurus INTEGER NULL,          -- satis: o anki alış fiyatı
+              eski_alis_kurus INTEGER NULL,     -- giris ile alış değiştiyse
+              yeni_alis_kurus INTEGER NULL
             );
             """;
         cmd.ExecuteNonQuery();
+
+        // Eski veritabanlarında CREATE TABLE IF NOT EXISTS sütun eklemez.
+        var mevcut = new HashSet<string>();
+        cmd.CommandText = "PRAGMA table_info(hareket)";
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) mevcut.Add(r.GetString(1));
+        foreach (var sutun in new[] { "fis_id", "alis_kurus", "eski_alis_kurus", "yeni_alis_kurus" })
+        {
+            if (mevcut.Contains(sutun)) continue;
+            cmd.CommandText = $"ALTER TABLE hareket ADD COLUMN {sutun} INTEGER NULL";
+            cmd.ExecuteNonQuery();
+        }
     }
 }
