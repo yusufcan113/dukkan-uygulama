@@ -571,10 +571,11 @@ async function borcListe(q = '') {
   if (my !== bSayac || sekme !== 'borc' || bMusteri) return;   // eski yanıt
   if (!q) $('bToplam').textContent = 'Toplam alacak: ' + fiyatYaz(l.reduce((t, m) => t + Math.max(m.borcKurus, 0), 0)) + ' TL';
   $('bListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}" class="${m.borcKurus === 0 ? 'soluk' : ''}">${esc(m.ad)}${m.telefon ? ' · ' + esc(m.telefon) : ''} · ${fiyatYaz(m.borcKurus)} TL${
-    m.borcTarihi ? ' · ' + gunFarki(m.borcTarihi, new Date()) + ' gündür' : ''}</div>`).join('') : '<div>Müşteri bulunamadı</div>';
+    m.borcTarihi ? ' · ' + ((n => n === 0 ? 'bugün' : n + ' gündür')(gunFarki(m.borcTarihi, new Date()))) : ''}</div>`).join('') : '<div>Müşteri bulunamadı</div>';
   $('bListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => borcDetay(l[+d.dataset.i].id)));
 }
 async function borcDetay(id) {
+  clearTimeout(bZaman);   // bekleyen arama detayın yanıtını düşürmesin
   const my = ++bSayac;
   const d = await api('GET', '/api/musteri/' + id);
   if (my !== bSayac || sekme !== 'borc') return;
