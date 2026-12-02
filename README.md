@@ -4,7 +4,10 @@ Stok ve satış programı. Tek dosya: `Dukkan.exe`. Veriler exe'nin yanındaki `
 
 ## Önemli: `dukkan.db`
 
-- `dukkan.db` her satışın **tek kopyasıdır**. Yedek yoktur.
+- `dukkan.db` tüm satışların asıl kaydıdır.
+- Program her açılışta, o gün henüz alınmadıysa, exe'nin yanındaki `yedek\` klasörüne bir kopya alır (`dukkan-yyyy-MM-dd.db`, günde 1 kopya). Son 10 kopya kalır, daha eskiler silinir.
+- Yedek alınamazsa program "Yedek alınamadı" der ama açılmaya devam eder.
+- **Yedekten geri yükleme:** Programı kapatın. Mevcut `dukkan.db` dosyasını ayrı bir yere kopyalayın (silmeyin). İstediğiniz yedek kopyayı `yedek\` klasöründen alıp exe'nin yanına `dukkan.db` adıyla koyun. Programı açın.
 - Exe'nin bulunduğu klasörü **asla silmeyin, boşaltmayın**.
 - Exe'nin klasörü yazılabilir olmalı (ör. `C:\Dukkan`). `Program Files` altına **koymayın**: program `dukkan.db` dosyasını ve `Dukkan.exe.WebView2\` klasörünü oraya yazar.
 - Program aynı anda iki kez açılmaz ("Dükkan zaten açık.").
@@ -44,3 +47,12 @@ Aktarım **geliştirme bilgisayarında** çalışır (LocalDB ve `sqlcmd` orada 
 1. Programı kapatın.
 2. Yeni `yayin\Dukkan.exe` dosyasını canlı klasördeki `Dukkan.exe`'nin **üzerine kopyalayın**. Sadece bu dosyayı değiştirin.
 3. Klasörü silmeyin, `dukkan.db` dosyasına dokunmayın.
+
+## Güncelleme adımları
+
+1. Programı kapatın.
+2. Canlı klasörde `eski-surum\yyyy-MM-dd\` klasörünü açın (bugünün tarihiyle, ör. `eski-surum\2026-12-02\`).
+3. Çalışan `Dukkan.exe` ve `dukkan.db` dosyalarını bu klasöre **kopyalayın** (taşımayın).
+4. Yeni `Dukkan.exe` dosyasını eskisinin üzerine koyun.
+5. Programı açın ve bir satış ekranına bakın.
+6. Sorun çıkarsa: programı kapatın, `eski-surum\yyyy-MM-dd\` içindeki `Dukkan.exe` ve `dukkan.db` dosyalarını canlı klasöre geri koyun, programı açın.

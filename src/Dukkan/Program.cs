@@ -25,6 +25,9 @@ static class Program
         {
             var baglanti = Db.Ac($"Data Source={Path.Combine(AppContext.BaseDirectory, "dukkan.db")}");
             Db.SemaOlustur(baglanti);
+            // Yedek alınamaması satışı durdurmamalı ama fark edilmeli.
+            try { Yedek.Al(baglanti, Path.Combine(AppContext.BaseDirectory, "yedek"), DateTime.Now); }
+            catch (Exception e) { MessageBox.Show("Yedek alınamadı: " + e.Message, "Dükkan"); }
 
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
