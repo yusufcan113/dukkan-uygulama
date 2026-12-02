@@ -70,6 +70,18 @@
   #onay::backdrop { background: rgba(0,0,0,.45); }
   #onay p { font-size: 26px; font-weight: bold; margin: 0 0 24px; }
   #onay div { display: flex; gap: 16px; justify-content: flex-end; }
+  /* Düğme geri bildirimi: üstüne gelince koyulaşır, basınca çöker, klavye odağı turuncu halka. */
+  button { transition: filter .1s, transform .05s; }
+  button:hover { filter: brightness(.92); }
+  button:active { transform: translateY(2px); filter: brightness(.85); }
+  button:focus-visible { outline: 3px solid #ff9800; outline-offset: 2px; }
+  input[type=text]:focus { outline: none; border-color: #1565c0; box-shadow: 0 0 0 2px #bbdefb; }   /* arama kutusu hep odakta: sakin mavi */
+  /* Sepet: başlık şeridi, sıra gölgesi, sayılar sağda, toplam kutusu. */
+  #sepet th { background: #e3eaf3; font-size: 18px; }
+  #sepet tr:nth-child(odd) td { background: #f7f9fc; }
+  #sepet th:nth-child(n+2):nth-child(-n+4), #sepet td:nth-child(n+2):nth-child(-n+4), #sepet td input { text-align: right; }
+  #sepet td:nth-child(4) { font-weight: bold; }
+  .fiyat:has(#toplam) { margin: 0; padding: 10px 24px; background: #fff; border: 2px solid #ccc; border-left: 8px solid #2e7d32; border-radius: 8px; }
 </style>
 </head>
 <body>
