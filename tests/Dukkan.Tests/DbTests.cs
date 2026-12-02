@@ -56,6 +56,7 @@ public class DbTests
         Assert.Contains("alis_kurus", sutunlar);
         Assert.Contains("eski_alis_kurus", sutunlar);
         Assert.Contains("yeni_alis_kurus", sutunlar);
+        Assert.Contains("musteri_id", sutunlar);
 
         using (var cmd = c.CreateCommand())
         {

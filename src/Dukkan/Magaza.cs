@@ -9,6 +9,10 @@ public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, lo
 
 public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
+public record Musteri(long Id, string Ad, string? Telefon);
+
+public record MusteriOzet(long Id, string Ad, string? Telefon, long BorcKurus, string? BorcTarihi);
+
 public record GunToplam(string Gun, long SatisKurus, long KarKurus, long AlissizSatir);
 
 public class MagazaHatasi(string mesaj) : Exception(mesaj);
@@ -127,7 +131,7 @@ public class Magaza(SqliteConnection c)
         }
     }
 
-    public long FisKaydet(IReadOnlyList<FisSatiri> satirlar)
+    public long FisKaydet(IReadOnlyList<FisSatiri> satirlar, long? musteriId = null)
     {
         lock (_kilit)
         {
@@ -140,16 +144,17 @@ public class Magaza(SqliteConnection c)
                 if (s.BirimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
                 if (Getir(s.UrunId).Pasif) throw new MagazaHatasi("Bu ürün pasif");
             }
+            if (musteriId is { } mId) MusteriGetir(mId);
             using var tx = c.BeginTransaction();
             long? fisId = null;
             var t = Simdi(); // fişin bütün satırları aynı tarihi taşır
             foreach (var s in satirlar)
             {
                 Calistir(tx, """
-                    INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id)
-                    SELECT @t, id, 'satis', @a, @b, alis_kurus, @f FROM urun WHERE id=@u
+                    INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id, musteri_id)
+                    SELECT @t, id, 'satis', @a, @b, alis_kurus, @f, @m FROM urun WHERE id=@u
                     """,
-                    ("@t", t), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId));
+                    ("@t", t), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId), ("@m", musteriId));
                 if (fisId is null)
                 {
                     // fis_id = fişin ilk satırının id'si.
@@ -302,6 +307,91 @@ public class Magaza(SqliteConnection c)
             var sonuc = new List<GunToplam>();
             while (r.Read()) sonuc.Add(new(r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3)));
             return sonuc;
+        }
+    }
+
+    static (string Ad, object Telefon) MusteriDogrula(string? ad, string? telefon)
+    {
+        ad = (ad ?? "").Trim();
+        if (ad.Length == 0) throw new MagazaHatasi("Müşteri adı boş olamaz");
+        telefon = (telefon ?? "").Trim();
+        return (ad, telefon.Length == 0 ? DBNull.Value : telefon);
+    }
+
+    Musteri MusteriGetir(long id)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT id, ad, telefon FROM musteri WHERE id=@i";
+        cmd.Parameters.AddWithValue("@i", id);
+        using var r = cmd.ExecuteReader();
+        return r.Read()
+            ? new Musteri(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2))
+            : throw new MagazaHatasi("Müşteri bulunamadı");
+    }
+
+    // Borç saklanmaz: iptalsiz veresiye satışlar + açılış − ödeme.
+    long Borc(long musteriId)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT COALESCE((SELECT SUM(adet * birim_kurus) FROM hareket WHERE tur='satis' AND musteri_id=@m AND iptal_tarih IS NULL), 0)
+                 + COALESCE((SELECT SUM(CASE tur WHEN 'acilis' THEN tutar_kurus ELSE -tutar_kurus END) FROM borc WHERE musteri_id=@m AND iptal_tarih IS NULL), 0)
+            """;
+        cmd.Parameters.AddWithValue("@m", musteriId);
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    public long YeniMusteri(string? ad, string? telefon)
+    {
+        lock (_kilit)
+        {
+            var (a, t) = MusteriDogrula(ad, telefon);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO musteri (ad, ad_arama, telefon, olusturma) VALUES (@ad, @arama, @tel, @t);
+                SELECT last_insert_rowid();
+                """;
+            cmd.Parameters.AddWithValue("@ad", a);
+            cmd.Parameters.AddWithValue("@arama", Metin.Normalize(a));
+            cmd.Parameters.AddWithValue("@tel", t);
+            cmd.Parameters.AddWithValue("@t", Simdi());
+            return (long)cmd.ExecuteScalar()!;
+        }
+    }
+
+    public void MusteriDuzenle(long id, string? ad, string? telefon)
+    {
+        lock (_kilit)
+        {
+            var (a, t) = MusteriDogrula(ad, telefon);
+            MusteriGetir(id);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE musteri SET ad=@ad, ad_arama=@arama, telefon=@tel WHERE id=@i";
+            cmd.Parameters.AddWithValue("@ad", a);
+            cmd.Parameters.AddWithValue("@arama", Metin.Normalize(a));
+            cmd.Parameters.AddWithValue("@tel", t);
+            cmd.Parameters.AddWithValue("@i", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public List<MusteriOzet> MusteriAra(string? q)
+    {
+        lock (_kilit)
+        {
+            q = (q ?? "").Trim();
+            if (q.Length == 0) return [];
+            var rakam = q.Replace(" ", "").Replace("-", "");
+            var telefonla = rakam.Length >= 3 && rakam.All(char.IsAsciiDigit);
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = telefonla
+                ? "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20"
+                : "SELECT id, ad, telefon FROM musteri WHERE ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT 20";
+            cmd.Parameters.AddWithValue("@p", "%" + (telefonla ? rakam : Metin.LikeKacis(Metin.Normalize(q))) + "%");
+            var bulunan = new List<Musteri>();
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) bulunan.Add(new(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+            return bulunan.Select(x => new MusteriOzet(x.Id, x.Ad, x.Telefon, Borc(x.Id), null)).ToList();
         }
     }
 }

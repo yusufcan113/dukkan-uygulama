@@ -324,4 +324,40 @@ public class MagazaTests
         var g = m.SatisRaporu()[0];
         Assert.Equal((1200L, 900L, 1L), (g.SatisKurus, g.KarKurus, g.AlissizSatir));
     }
+
+    [Fact]
+    public void YeniMusteri_ad_bos_reddedilir()
+    {
+        var m = Yeni();
+        Assert.Throws<MagazaHatasi>(() => m.YeniMusteri("  ", null));
+    }
+
+    [Fact]
+    public void MusteriAra_ad_turkce_ve_telefon_rakamla()
+    {
+        var m = Yeni(); m.YeniMusteri("Işık Yılmaz", "0532 111 22 33");
+        Assert.Single(m.MusteriAra("ışık"));
+        Assert.Single(m.MusteriAra("1112233"));
+        Assert.Empty(m.MusteriAra(""));
+    }
+
+    [Fact]
+    public void FisKaydet_veresiye_borca_yazilir_stok_duser()
+    {
+        var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+        var mId = m.YeniMusteri("Işık Yılmaz", null);
+        m.FisKaydet([new(u, 2, 1000)], mId);
+        Assert.Equal(2000, m.MusteriAra("ışık")[0].BorcKurus);
+        Assert.Equal(3, m.Getir(u).Stok);
+        m.FisKaydet([new(u, 1, 1000)]);
+        Assert.Equal(2000, m.MusteriAra("ışık")[0].BorcKurus);
+    }
+
+    [Fact]
+    public void FisKaydet_olmayan_musteri_reddedilir()
+    {
+        var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(u, 1, 1000)], 999));
+        Assert.Equal(5, m.Getir(u).Stok);
+    }
 }
