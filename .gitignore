@@ -14,3 +14,6 @@ publish/
 *.user
 .vs/
 yayin/
+
+# Geliştirme başlatma ayarları (IDE/dotnet run üretir, yayına girmez)
+**/Properties/launchSettings.json
