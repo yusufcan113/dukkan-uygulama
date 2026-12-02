@@ -77,6 +77,11 @@ public class Magaza(SqliteConnection c)
     // Adet alanına okutulan barkod (ör. 8699120035539) adet sanılmasın.
     const long AzamiAdet = 100000;
 
+    static void AlisDogrula(long? alisKurus)
+    {
+        if (alisKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
+    }
+
     static void AdetDogrula(long adet)
     {
         if (adet < 1) throw new MagazaHatasi("Adet en az 1 olmalı");
@@ -97,21 +102,23 @@ public class Magaza(SqliteConnection c)
         cmd.ExecuteNonQuery();
     }
 
-    public long YeniUrun(string? barkod, string ad, long satisKurus)
+    public long YeniUrun(string? barkod, string ad, long satisKurus, long? alisKurus = null)
     {
         lock (_kilit)
         {
             ad = AdiDogrula(ad, satisKurus);
+            AlisDogrula(alisKurus);
             using var cmd = c.CreateCommand();
             cmd.CommandText = """
-                INSERT INTO urun (barkod, ad, ad_arama, satis_kurus, stok, pasif)
-                VALUES (@b, @ad, @arama, @s, 0, 0);
+                INSERT INTO urun (barkod, ad, ad_arama, satis_kurus, alis_kurus, stok, pasif)
+                VALUES (@b, @ad, @arama, @s, @al, 0, 0);
                 SELECT last_insert_rowid();
                 """;
             cmd.Parameters.AddWithValue("@b", BarkodDeger(barkod));
             cmd.Parameters.AddWithValue("@ad", ad);
             cmd.Parameters.AddWithValue("@arama", Metin.Normalize(ad));
             cmd.Parameters.AddWithValue("@s", satisKurus);
+            cmd.Parameters.AddWithValue("@al", (object?)alisKurus ?? DBNull.Value);
             return (long)cmd.ExecuteScalar()!;
         }
     }
@@ -133,30 +140,35 @@ public class Magaza(SqliteConnection c)
         }
     }
 
-    public long MalGirisi(long urunId, long adet, long? yeniFiyatKurus)
+    public long MalGirisi(long urunId, long adet, long? yeniFiyatKurus, long? yeniAlisKurus = null)
     {
         lock (_kilit)
         {
             AdetDogrula(adet);
             if (yeniFiyatKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
+            AlisDogrula(yeniAlisKurus);
             var u = Getir(urunId);
             var fiyatDegisti = yeniFiyatKurus.HasValue && yeniFiyatKurus.Value != u.SatisKurus;
+            var alisDegisti = yeniAlisKurus.HasValue && yeniAlisKurus != u.AlisKurus;
             using var tx = c.BeginTransaction();
-            Calistir(tx, "INSERT INTO hareket (tarih, urun_id, tur, adet, eski_fiyat_kurus, yeni_fiyat_kurus) VALUES (@t, @u, 'giris', @a, @ef, @yf)",
+            Calistir(tx, "INSERT INTO hareket (tarih, urun_id, tur, adet, eski_fiyat_kurus, yeni_fiyat_kurus, eski_alis_kurus, yeni_alis_kurus) VALUES (@t, @u, 'giris', @a, @ef, @yf, @ea, @ya)",
                 ("@t", Simdi()), ("@u", urunId), ("@a", adet),
-                ("@ef", fiyatDegisti ? u.SatisKurus : null), ("@yf", fiyatDegisti ? yeniFiyatKurus : null));
-            Calistir(tx, "UPDATE urun SET stok = stok + @a, satis_kurus = @s WHERE id=@u",
-                ("@a", adet), ("@s", fiyatDegisti ? yeniFiyatKurus : u.SatisKurus), ("@u", urunId));
+                ("@ef", fiyatDegisti ? u.SatisKurus : null), ("@yf", fiyatDegisti ? yeniFiyatKurus : null),
+                ("@ea", alisDegisti ? u.AlisKurus : null), ("@ya", alisDegisti ? yeniAlisKurus : null));
+            Calistir(tx, "UPDATE urun SET stok = stok + @a, satis_kurus = @s, alis_kurus = @al WHERE id=@u",
+                ("@a", adet), ("@s", fiyatDegisti ? yeniFiyatKurus : u.SatisKurus),
+                ("@al", alisDegisti ? yeniAlisKurus : u.AlisKurus), ("@u", urunId));
             tx.Commit();
             return u.Stok + adet;
         }
     }
 
-    public void Duzenle(long urunId, string? barkod, string ad, long satisKurus, long stok, bool pasif)
+    public void Duzenle(long urunId, string? barkod, string ad, long satisKurus, long stok, bool pasif, long? alisKurus)
     {
         lock (_kilit)
         {
             ad = AdiDogrula(ad, satisKurus);
+            AlisDogrula(alisKurus);
             var u = Getir(urunId);
             // Sadece değişen stok denetlenir: aktarılmış saçma stok düzeltilebilsin, diğer alanların kaydını engellemesin.
             if (stok != u.Stok && (stok > AzamiAdet || stok < -AzamiAdet)) throw new MagazaHatasi("Stok çok büyük");
@@ -164,9 +176,9 @@ public class Magaza(SqliteConnection c)
             if (stok != u.Stok)
                 Calistir(tx, "INSERT INTO hareket (tarih, urun_id, tur, eski_stok, yeni_stok) VALUES (@t, @u, 'duzeltme', @e, @y)",
                     ("@t", Simdi()), ("@u", urunId), ("@e", u.Stok), ("@y", stok));
-            Calistir(tx, "UPDATE urun SET barkod=@b, ad=@ad, ad_arama=@arama, satis_kurus=@s, stok=@st, pasif=@p WHERE id=@u",
+            Calistir(tx, "UPDATE urun SET barkod=@b, ad=@ad, ad_arama=@arama, satis_kurus=@s, alis_kurus=@al, stok=@st, pasif=@p WHERE id=@u",
                 ("@b", BarkodDeger(barkod)), ("@ad", ad), ("@arama", Metin.Normalize(ad)),
-                ("@s", satisKurus), ("@st", stok), ("@p", pasif ? 1 : 0), ("@u", urunId));
+                ("@s", satisKurus), ("@al", alisKurus), ("@st", stok), ("@p", pasif ? 1 : 0), ("@u", urunId));
             tx.Commit();
         }
     }
@@ -204,20 +216,21 @@ public class Magaza(SqliteConnection c)
         {
             const string Hata = "Sadece son işlem geri alınabilir";
             using var tx = c.BeginTransaction();
-            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat;
+            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat, eskiAlis;
             using (var cmd = c.CreateCommand())
             {
                 cmd.Transaction = tx;
                 cmd.CommandText = """
                     SELECT urun_id, tur, adet, eski_stok, yeni_stok, eski_fiyat_kurus, iptal_tarih,
-                      (SELECT MAX(id) FROM hareket x WHERE (x.tur='satis') = (h.tur='satis')) AS son_id
+                      (SELECT MAX(id) FROM hareket x WHERE (x.tur='satis') = (h.tur='satis')) AS son_id,
+                      eski_alis_kurus
                     FROM hareket h WHERE id=@i
                     """;
                 cmd.Parameters.AddWithValue("@i", hareketId);
                 using var r = cmd.ExecuteReader();
                 if (!r.Read() || !r.IsDBNull(6) || r.GetInt64(7) != hareketId) throw new MagazaHatasi(Hata);
                 urunId = r.GetInt64(0); tur = r.GetString(1);
-                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5);
+                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8);
             }
             var fark = tur switch
             {
@@ -228,6 +241,8 @@ public class Magaza(SqliteConnection c)
             Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", fark), ("@u", urunId));
             if (tur == "giris" && eskiFiyat.HasValue)
                 Calistir(tx, "UPDATE urun SET satis_kurus=@s WHERE id=@u", ("@s", eskiFiyat), ("@u", urunId));
+            if (tur == "giris" && eskiAlis.HasValue)
+                Calistir(tx, "UPDATE urun SET alis_kurus=@a WHERE id=@u", ("@a", eskiAlis), ("@u", urunId));
             Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE id=@i", ("@t", Simdi()), ("@i", hareketId));
             tx.Commit();
         }

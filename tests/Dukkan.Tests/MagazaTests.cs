@@ -31,7 +31,7 @@ public class MagazaTests
     public void AdaGoreAra_pasifleri_getirmez_BarkodlaBul_getirir()
     {
         var m = Yeni(); var id = m.YeniUrun("869", "LEĞEN", 100);
-        m.Duzenle(id, "869", "LEĞEN", 100, 0, pasif: true);
+        m.Duzenle(id, "869", "LEĞEN", 100, 0, pasif: true, null);
         Assert.Empty(m.AdaGoreAra("leğen"));
         Assert.True(Assert.Single(m.BarkodlaBul("869")).Pasif);
     }
@@ -57,7 +57,7 @@ public class MagazaTests
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
         Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 0, 100));
         Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, -5));
-        m.Duzenle(id, "1", "A", 100, 0, pasif: true);
+        m.Duzenle(id, "1", "A", 100, 0, pasif: true, null);
         Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, 100));
     }
 
@@ -73,9 +73,9 @@ public class MagazaTests
     public void Duzenle_stok_degisirse_duzeltme_kaydi_olusur_degismezse_olusmaz()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        m.Duzenle(id, "1", "B", 100, 0, false);
+        m.Duzenle(id, "1", "B", 100, 0, false, null);
         Assert.Null(m.Son("urunler"));
-        m.Duzenle(id, "1", "B", 100, 7, false);
+        m.Duzenle(id, "1", "B", 100, 7, false, null);
         Assert.Equal("duzeltme", m.Son("urunler")!.Tur);
         Assert.Equal(7, m.Getir(id).Stok);
     }
@@ -106,7 +106,7 @@ public class MagazaTests
     public void GeriAl_duzeltme_araya_giren_satisi_korur()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 10, null);
-        m.Duzenle(id, "1", "A", 100, 5, false);   // 10 -> 5
+        m.Duzenle(id, "1", "A", 100, 5, false, null);   // 10 -> 5
         m.SatisYap(id, 2, 100);                   // 5 -> 3
         m.GeriAl(m.Son("urunler")!.HareketId);    // düzeltme (-5) geri: 3 + 5
         Assert.Equal(8, m.Getir(id).Stok);
@@ -160,11 +160,38 @@ public class MagazaTests
     public void Duzenle_buyuk_stoku_sadece_degisirse_reddeder()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, 8699120035539, false));
-        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, -100001, false));
+        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, 8699120035539, false, null));
+        Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, -100001, false, null));
         m.MalGirisi(id, 100000, null); m.MalGirisi(id, 100000, null);   // aktarımdan gelmiş gibi saçma stok: 200000
-        m.Duzenle(id, "1", "B", 100, 200000, false);                    // stok aynı: diğer alanlar kaydedilir
-        m.Duzenle(id, "1", "B", 100, 5, false);                         // aşağı düzeltilebilir
+        m.Duzenle(id, "1", "B", 100, 200000, false, null);                    // stok aynı: diğer alanlar kaydedilir
+        m.Duzenle(id, "1", "B", 100, 5, false, null);                         // aşağı düzeltilebilir
         Assert.Equal(("B", 5L), (m.Getir(id).Ad, m.Getir(id).Stok));
+    }
+
+    [Fact]
+    public void YeniUrun_alis_fiyatini_kaydeder()
+    {
+        var m = Yeni();
+        Assert.Equal(9000, m.Getir(m.YeniUrun("1", "A", 18000, 9000)).AlisKurus);
+        Assert.Null(m.Getir(m.YeniUrun("2", "B", 18000)).AlisKurus);
+    }
+
+    [Fact]
+    public void MalGirisi_alis_fiyatini_gunceller_geri_alinca_eskiye_doner()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 18000, 9000);
+        m.MalGirisi(id, 5, null, 9500);
+        Assert.Equal(9500, m.Getir(id).AlisKurus);
+        m.GeriAl(m.Son("urunler")!.HareketId);
+        Assert.Equal((9000L, 0L), (m.Getir(id).AlisKurus!.Value, m.Getir(id).Stok));
+    }
+
+    [Fact]
+    public void Duzenle_alis_fiyatini_degistirir_eksiyi_reddeder()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 100, 50);
+        m.Duzenle(id, "1", "A", 100, 0, false, alisKurus: 7000);
+        Assert.Equal(7000, m.Getir(id).AlisKurus);
+        Assert.Equal("Fiyat eksi olamaz", Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, 0, false, alisKurus: -1)).Message);
     }
 }

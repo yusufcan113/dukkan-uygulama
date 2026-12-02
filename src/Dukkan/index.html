@@ -167,7 +167,7 @@ async function enter(q) {
     if (sekme === 'satis') { listeGoster([]); uyari = 'Bu ürün pasif'; return ciz(); }
     if (confirm('Bu ürün pasif, aktifleştirilsin mi?')) {
       const u = hepsi[0];
-      await api('PUT', '/api/urun/' + u.id, { barkod: u.barkod, ad: u.ad, satisKurus: u.satisKurus, stok: u.stok, pasif: false });
+      await api('PUT', '/api/urun/' + u.id, { barkod: u.barkod, ad: u.ad, satisKurus: u.satisKurus, stok: u.stok, pasif: false, alisKurus: u.alisKurus });
       return ac({ ...u, pasif: false });
     }
     return;
@@ -286,7 +286,7 @@ async function kaydet() {
     const diger = (await api('GET', '/api/barkod?b=' + encodeURIComponent(barkod))).filter(u => u.id !== urun.id);
     if (diger.length && !confirm(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
   }
-  await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked });
+  await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked, alisKurus: urun.alisKurus });
   await ac(urun); await sonYenile();
 }
 async function yeniKaydet() {
