@@ -142,7 +142,7 @@ Kullanıcı kararı (2026-12-02): günde 1 kopya, son 10 kopya kalır.
 
 **Files:**
 - Create: `src/Dukkan/Yedek.cs`
-- Modify: `src/Dukkan/Program.cs` (veritabanı açıldıktan sonra çağrı), `README.md` ("Yedek yoktur" satırı yerine yedek klasörü ve geri yükleme: program kapalıyken kopyayı `dukkan.db` adıyla yerine koy)
+- Modify: `src/Dukkan/Program.cs` (veritabanı açıldıktan sonra çağrı), `README.md` ("Yedek yoktur" satırı yerine yedek klasörü ve geri yükleme: program kapalıyken kopyayı `dukkan.db` adıyla yerine koy); ayrıca yeni "Güncelleme adımları" bölümü (kullanıcı kararı 2026-12-02): yeni sürümden önce çalışan `Dukkan.exe` ve `dukkan.db` `eski-surum\yyyy-MM-dd\` klasörüne kopyalanır, yeni exe konur, sorun çıkarsa program kapatılıp iki dosya geri konur
 - Test: `tests/Dukkan.Tests/YedekTests.cs`
 
 **Interfaces:**
