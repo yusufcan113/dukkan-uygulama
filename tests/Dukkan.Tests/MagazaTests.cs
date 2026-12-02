@@ -187,6 +187,17 @@ public class MagazaTests
     }
 
     [Fact]
+    public void MalGirisi_alissiz_urune_alis_yazilir_geri_alinca_bos_olur()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 1000);
+        m.MalGirisi(id, 3, null, 800);
+        Assert.Equal(800, m.Getir(id).AlisKurus);
+        m.GeriAl(m.Son("urunler")!.HareketId);
+        Assert.Null(m.Getir(id).AlisKurus);
+        Assert.Equal(0, m.Getir(id).Stok);
+    }
+
+    [Fact]
     public void Duzenle_alis_fiyatini_degistirir_eksiyi_reddeder()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100, 50);

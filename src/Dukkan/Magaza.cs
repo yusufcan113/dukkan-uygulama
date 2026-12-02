@@ -216,21 +216,21 @@ public class Magaza(SqliteConnection c)
         {
             const string Hata = "Sadece son işlem geri alınabilir";
             using var tx = c.BeginTransaction();
-            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat, eskiAlis;
+            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat, eskiAlis; bool alisDegisti;
             using (var cmd = c.CreateCommand())
             {
                 cmd.Transaction = tx;
                 cmd.CommandText = """
                     SELECT urun_id, tur, adet, eski_stok, yeni_stok, eski_fiyat_kurus, iptal_tarih,
                       (SELECT MAX(id) FROM hareket x WHERE (x.tur='satis') = (h.tur='satis')) AS son_id,
-                      eski_alis_kurus
+                      eski_alis_kurus, yeni_alis_kurus
                     FROM hareket h WHERE id=@i
                     """;
                 cmd.Parameters.AddWithValue("@i", hareketId);
                 using var r = cmd.ExecuteReader();
                 if (!r.Read() || !r.IsDBNull(6) || r.GetInt64(7) != hareketId) throw new MagazaHatasi(Hata);
                 urunId = r.GetInt64(0); tur = r.GetString(1);
-                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8);
+                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8); alisDegisti = !r.IsDBNull(9);
             }
             var fark = tur switch
             {
@@ -241,7 +241,8 @@ public class Magaza(SqliteConnection c)
             Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", fark), ("@u", urunId));
             if (tur == "giris" && eskiFiyat.HasValue)
                 Calistir(tx, "UPDATE urun SET satis_kurus=@s WHERE id=@u", ("@s", eskiFiyat), ("@u", urunId));
-            if (tur == "giris" && eskiAlis.HasValue)
+            // eski_alis_kurus NULL olabilir (alışsız ürün); değişim yeni_alis_kurus ile anlaşılır.
+            if (tur == "giris" && alisDegisti)
                 Calistir(tx, "UPDATE urun SET alis_kurus=@a WHERE id=@u", ("@a", eskiAlis), ("@u", urunId));
             Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE id=@i", ("@t", Simdi()), ("@i", hareketId));
             tx.Commit();
