@@ -85,8 +85,9 @@ function aylaraGrupla(gunler) {
   for (const g of [...gunler].sort((a, b) => b.gun.localeCompare(a.gun))) {
     const ay = g.gun.slice(0, 7);
     let a = aylar[aylar.length - 1];
-    if (!a || a.ay !== ay) aylar.push(a = { ay, satisKurus: 0, karKurus: 0, gunler: [] });
-    a.satisKurus += g.satisKurus; a.karKurus += g.karKurus; a.gunler.push(g);
+    if (!a || a.ay !== ay) aylar.push(a = { ay, satisKurus: 0, karKurus: 0, veresiyeKurus: 0, tahsilatKurus: 0, gunler: [] });
+    a.satisKurus += g.satisKurus; a.karKurus += g.karKurus;
+    a.veresiyeKurus += g.veresiyeKurus; a.tahsilatKurus += g.tahsilatKurus; a.gunler.push(g);
   }
   return aylar;
 }
@@ -104,10 +105,11 @@ if (location.search === '?test') {
   sepeteEkle(sp, u2);
   if (sepetToplam(sp) !== 2 * 1200 + 250) hata.push('sepetToplam');
   const ay = aylaraGrupla([
-    { gun: '2026-12-02', satisKurus: 1000, karKurus: 300, alissizSatir: 0 },
-    { gun: '2026-12-01', satisKurus: 500, karKurus: 100, alissizSatir: 1 },
-    { gun: '2026-11-30', satisKurus: 200, karKurus: 50, alissizSatir: 0 }]);
-  if (!(ay.length === 2 && ay[0].ay === '2026-12' && ay[0].satisKurus === 1500 && ay[0].karKurus === 400 && ay[0].gunler.length === 2
+    { gun: '2026-12-02', satisKurus: 1000, karKurus: 300, alissizSatir: 0, veresiyeKurus: 400, tahsilatKurus: 0 },
+    { gun: '2026-12-01', satisKurus: 0, karKurus: 0, alissizSatir: 0, veresiyeKurus: 0, tahsilatKurus: 200 },
+    { gun: '2026-11-30', satisKurus: 200, karKurus: 50, alissizSatir: 0, veresiyeKurus: 0, tahsilatKurus: 0 }]);
+  if (!(ay.length === 2 && ay[0].ay === '2026-12' && ay[0].satisKurus === 1000 && ay[0].karKurus === 300 && ay[0].gunler.length === 2
+        && ay[0].veresiyeKurus === 400 && ay[0].tahsilatKurus === 200 && ay[1].veresiyeKurus === 0 && ay[1].tahsilatKurus === 0
         && ay[1].ay === '2026-11' && ay[1].satisKurus === 200 && ay[1].karKurus === 50 && ay[1].gunler.length === 1)) hata.push('aylaraGrupla');
   document.title = hata.length ? 'TEST HATA ' + JSON.stringify(hata) : 'TEST TAMAM';
 }
@@ -179,12 +181,14 @@ $('t-urunler').onclick = () => sekmeDegis('urunler');
 // ---- satış raporu penceresi ----
 const tarih = (gun, o) => new Date(gun + 'T00:00:00').toLocaleDateString('tr-TR', o);
 const tutar = k => `<span>${fiyatYaz(k)} TL</span>`;
+const kasa = o => (o.veresiyeKurus ? `<span style="margin-left:16px">Veresiye ${fiyatYaz(o.veresiyeKurus)} TL</span>` : '')
+  + (o.tahsilatKurus ? `<span style="margin-left:16px">Borç ödemesi ${fiyatYaz(o.tahsilatKurus)} TL</span>` : '');
 $('raporDugme').onclick = tek(async () => {
   const aylar = aylaraGrupla(await api('GET', '/api/rapor'));
   $('raporIc').innerHTML = !aylar.length ? '<p class="ad">Henüz satış yok</p>' : aylar.map(a => `
-    <div class="ay"><span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
+    <div class="ay"><span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}${kasa(a)}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
     <div hidden>${a.gunler.map(g => `<div class="gun"><span>${esc(tarih(g.gun, { day: 'numeric', month: 'long' }) + ' ' + tarih(g.gun, { weekday: 'long' }))}${
-      g.alissizSatir > 0 ? `<span class="eksik">⚠ ${g.alissizSatir} satırda alış fiyatı yok</span>` : ''}</span>${tutar(g.satisKurus)}${tutar(g.karKurus)}</div>`).join('')}</div>`).join('');
+      g.alissizSatir > 0 ? `<span class="eksik">⚠ ${g.alissizSatir} satırda alış fiyatı yok</span>` : ''}${kasa(g)}</span>${tutar(g.satisKurus)}${tutar(g.karKurus)}</div>`).join('')}</div>`).join('');
   $('raporIc').querySelectorAll('.ay').forEach(d => d.onclick = () => { d.nextElementSibling.hidden = !d.nextElementSibling.hidden; });
   $('rapor').hidden = false;
 });
