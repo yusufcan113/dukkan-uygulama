@@ -235,7 +235,7 @@ $('ara').addEventListener('keydown', e => {
 });
 
 // Okutma anındaki sepet: yanıt gelene kadar müşteri değişse ya da fiş kaydedilse bile ürün yanlış sepete gitmesin.
-const okutmaAni = () => ({ sepet: sepetler[acik], kayitta: kaydediliyor });
+const okutmaAni = () => ({ sepet: sepetler[acik], kayitta: kaydediliyor, sekme });
 
 async function enter(q) {
   sayac++;
@@ -267,6 +267,7 @@ function sec(u) { const h = okutmaAni(); dene(async () => { await ac(u, h); }); 
 // h: okutma anı (yalnız Satış sekmesinde gerekir).
 async function ac(u, h) {
   const t = await api('GET', '/api/urun/' + u.id);   // güncel stok/fiyat
+  if (h && h.sekme !== sekme) return;   // yanıt gelmeden sekme değişti: okutma düşer
   liste = []; secili = -1; uyari = '';
   if (sekme === 'satis') {
     // Fiş kaydedilirken eklenen satır, sepet kapanınca kaybolurdu: okutulan metin kutuda kalır, tekrar Enter.
@@ -296,7 +297,7 @@ function ciz() {
       <div class="ad">${esc(urun.ad)}</div>
       <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}</span></div>
       <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
-        Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"></div>
+        Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"> (boş = değişmez)</div>
       <div class="satir"><button class="buyuk" id="stogaEkle">STOĞA EKLE</button></div>
       <div class="satir"><button class="kucuk" id="duzenle">Düzenle</button></div>`;
   else if (mod === 'duzenle') A.innerHTML = `
@@ -341,6 +342,9 @@ function cubukCiz() {
 }
 
 // Adet/fiyat hücresi: geçerliyse satıra yazılır, değilse eski değer geri konur. Tüm tabloyu yeniden çizmez (sonraki tıklanan kutu kaybolmasın).
+// Bu tıklamada hücre reddedildiyse BİTİR kaydetmez (hücre değişimi tıklamanın mousedown'unda tetiklenir).
+let hucreHatasi = '';
+document.addEventListener('mousedown', () => { hucreHatasi = ''; }, true);
 function satirDegis(x) {
   const s = sepetler[acik], i = +x.id.slice(2), r = s.satirlar[i], adetMi = x.id[1] === 'a';
   hataYaz('');
@@ -348,7 +352,7 @@ function satirDegis(x) {
     if (!adetMi) { const k = fOku(x.id); if (k > 10000000) throw new Error('Fiyat çok büyük'); r.birimKurus = k; }   // fiyat hücresine okutulan barkod
     else { const n = adetOku(x.id); if (n < 1) throw new Error('Adet geçersiz'); r.adet = n; }
   }
-  catch (e) { hataYaz(e.message); }
+  catch (e) { hataYaz(e.message); hucreHatasi = e.message; }
   x.value = adetMi ? r.adet : fiyatYaz(r.birimKurus);
   $('st' + i).textContent = fiyatYaz(r.adet * r.birimKurus);
   $('toplam').textContent = fiyatYaz(sepetToplam(s));
@@ -414,6 +418,7 @@ const alisYaz = (k, ek = '', bos = '') => k == null ? bos : fiyatYaz(k) + ek;
 
 // ---- işlemler ----
 async function satisBitir() {
+  if (hucreHatasi) throw new Error(hucreHatasi);   // hata yazısı kalsın, kayıt yok
   const s = sepetler[acik];
   kaydediliyor = true;
   try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })) }); }
