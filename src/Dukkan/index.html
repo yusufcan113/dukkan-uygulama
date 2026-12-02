@@ -6,33 +6,35 @@
 <title>Dükkan</title>
 <style>
   * { box-sizing: border-box; }
-  body { font: 20px/1.3 "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px 20px; background: #f4f4f4; color: #111; }
+  /* Renkler tek yerde: değiştirmek için yalnız burası. */
+  :root { --ana: #1565c0; --ana-acik: #bbdefb; --ana-soluk: #eaf0f8; --yesil: #2e7d32; --kirmizi: #c62828; --turuncu: #e65100; --zemin: #eef1f5; --cizgi: #d5dbe3; }
+  body { font: 20px/1.3 "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px 20px; background: var(--zemin); color: #111; font-variant-numeric: tabular-nums; }
   #sekmeler { display: flex; gap: 12px; margin-bottom: 10px; }
-  #sekmeler button { flex: 1; font-size: 28px; font-weight: bold; padding: 14px; border: 3px solid #1565c0; background: #fff; color: #1565c0; border-radius: 8px; cursor: pointer; }
-  #sekmeler button.secili { background: #1565c0; color: #fff; }
+  #sekmeler button { flex: 1; font-size: 28px; font-weight: bold; padding: 14px; border: 3px solid var(--ana); background: #fff; color: var(--ana); border-radius: 8px; cursor: pointer; }
+  #sekmeler button.secili { background: var(--ana); color: #fff; }
   input[type=text] { font: inherit; padding: 8px 10px; border: 2px solid #888; border-radius: 6px; }
   #ara, #vAra { width: 100%; font-size: 26px; }
-  #hata, #vHata { color: #c62828; font-weight: bold; min-height: 28px; margin: 6px 0 0; }
-  #uyari { color: #e65100; font-weight: bold; }
-  #liste { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
+  #hata, #vHata { color: var(--kirmizi); font-weight: bold; min-height: 28px; margin: 6px 0 0; }
+  #uyari { color: var(--turuncu); font-weight: bold; }
+  #liste { background: #fff; border: 2px solid var(--cizgi); border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
   body[data-sekme=urunler] #liste { max-height: 520px; }   /* ilk 10 ürün kaydırmasız sığsın */
-  #vListe { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
+  #vListe { background: #fff; border: 2px solid var(--cizgi); border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
   #vListe:empty { display: none; }
   #liste div, #vListe div { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
-  #liste div.sec { background: #bbdefb; }
+  #liste div.sec { background: var(--ana-acik); }
   .ad { font-size: 40px; font-weight: bold; margin: 12px 0 0; }
   .fiyat { font-size: 40px; font-weight: bold; margin-right: 30px; }
-  .kirmizi { color: #c62828; font-weight: bold; }
+  .kirmizi { color: var(--kirmizi); font-weight: bold; }
   .satir { margin: 12px 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .satir input[type=text] { width: 160px; }
-  .buyuk { font-size: 32px; font-weight: bold; padding: 14px 44px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; }
-  .orta { font-size: 26px; font-weight: bold; padding: 12px 32px; border: 2px solid #1565c0; border-radius: 8px; background: #fff; color: #1565c0; cursor: pointer; }
+  .buyuk { font-size: 32px; font-weight: bold; padding: 14px 44px; border: 0; border-radius: 8px; background: var(--yesil); color: #fff; cursor: pointer; }
+  .orta { font-size: 26px; font-weight: bold; padding: 12px 32px; border: 2px solid var(--ana); border-radius: 8px; background: #fff; color: var(--ana); cursor: pointer; }
   .kucuk { font-size: 22px; padding: 10px 22px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
-  #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid #ccc; display: flex; gap: 16px; align-items: center; min-height: 44px; }
+  #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--cizgi); display: flex; gap: 16px; align-items: center; min-height: 44px; }
   #son .iptal { text-decoration: line-through; color: #777; }
   body { padding-bottom: 100px; }   /* sabit alt çubuğun altında içerik kalmasın */
   #sepet { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
-  #sepet th, #sepet td { padding: 6px 10px; border-bottom: 1px solid #ddd; text-align: left; }
+  #sepet th, #sepet td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); text-align: left; }
   #sepet input[type=text] { width: 110px; }
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
@@ -53,19 +55,19 @@
   #yeniUrunAc { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%2011V8l-8-5-8%205v8l8%205%202-1.2%27%2F%3E%3Cpath%20d%3D%27M4%208l8%205%208-5M12%2013v8M19%2015v6M16%2018h6%27%2F%3E%3C%2Fsvg%3E"); }
   #raporDugme { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M3%203v18h18%27%2F%3E%3Cpath%20d%3D%27M8%2017v-5M13%2017V8M18%2017v-6%27%2F%3E%3C%2Fsvg%3E"); }
   #raporSatir[hidden], #rapor[hidden], #veresiyeKutu[hidden], #son[hidden], #bYeni[hidden] { display: none; }
-  #bListe div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #ddd; background: #fff; }
+  #bListe div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--cizgi); background: #fff; }
   #bListe [data-i] { display: grid; grid-template-columns: 1fr 240px 200px 140px; gap: 12px; }
   #bListe [data-i] span:nth-child(3) { text-align: right; font-weight: bold; }
   #bListe .soluk { color: #999; }
   #bTablo { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
-  #bTablo td { padding: 6px 10px; border-bottom: 1px solid #ddd; }
-  #bTablo .fisBas td { background: #f0f4fa; }
+  #bTablo td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); }
+  #bTablo .fisBas td { background: var(--ana-soluk); }
   #rapor, #veresiyeKutu { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
-  #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #ddd; }
-  #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
+  #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--cizgi); }
+  #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: linear-gradient(90deg, #90caf9 var(--oran, 0%), var(--ana-soluk) var(--oran, 0%)); }
   #raporIc .gun { padding-left: 30px; }
-  #raporIc .eksik { margin-left: 16px; color: #e65100; font-weight: bold; }
-  #cubuk button.acik { font-size: 26px; font-weight: bold; padding: 14px 24px; background: #1565c0; color: #fff; border-color: #1565c0; }
+  #raporIc .eksik { margin-left: 16px; color: var(--turuncu); font-weight: bold; }
+  #cubuk button.acik { font-size: 26px; font-weight: bold; padding: 14px 24px; background: var(--ana); color: #fff; border-color: var(--ana); }
   #onay { border: 0; border-radius: 12px; padding: 28px 32px; min-width: 460px; max-width: 700px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
   #onay::backdrop { background: rgba(0,0,0,.45); }
   #onay p { font-size: 26px; font-weight: bold; margin: 0 0 24px; }
@@ -75,16 +77,26 @@
   button:hover { filter: brightness(.92); }
   button:active { transform: translateY(2px); filter: brightness(.85); }
   button:focus-visible { outline: 3px solid #ff9800; outline-offset: 2px; }
-  input[type=text]:focus { outline: none; border-color: #1565c0; box-shadow: 0 0 0 2px #bbdefb; }   /* arama kutusu hep odakta: sakin mavi */
+  input[type=text]:focus { outline: none; border-color: var(--ana); box-shadow: 0 0 0 2px var(--ana-acik); }   /* arama kutusu hep odakta: sakin mavi */
   /* Sepet: başlık şeridi, sıra gölgesi, sayılar sağda, toplam kutusu. */
-  #sepet th { background: #e3eaf3; font-size: 18px; }
+  #sepet th { background: var(--ana-soluk); font-size: 18px; }
   #sepet tr:nth-child(odd) td { background: #f7f9fc; }
   #sepet th:nth-child(n+2):nth-child(-n+4), #sepet td:nth-child(n+2):nth-child(-n+4), #sepet td input { text-align: right; }
   #sepet td:nth-child(4) { font-weight: bold; }
-  .fiyat:has(#toplam) { margin: 0; padding: 10px 24px; background: #fff; border: 2px solid #ccc; border-left: 8px solid #2e7d32; border-radius: 8px; }
+  .fiyat:has(#toplam) { margin: 0; padding: 10px 24px; background: #fff; border: 2px solid var(--cizgi); border-left: 8px solid var(--yesil); border-radius: 8px; }
+  /* Kartlar: listeler ve tablolar zeminden ayrılsın. */
+  #sepet, #bTablo, #liste, #vListe, #bListe, #raporIc { border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  #sepet, #bTablo { overflow: hidden; border-collapse: separate; border-spacing: 0; }   /* collapse'ta köşe yuvarlanmaz */
+  #bListe, #raporIc { background: #fff; }
+  .bos { color: #777; text-align: center !important; padding: 28px !important; font-size: 22px; background: #fff !important; }
+  #ustBant { display: flex; justify-content: space-between; align-items: baseline; margin: -4px 0 8px; color: #445; }
+  #ustBant b { font-size: 22px; color: var(--ana); letter-spacing: .5px; }
+  .rozet { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .8em; font-weight: bold; color: #fff; background: var(--kirmizi); vertical-align: middle; }
+  .rozet.gri { background: #777; }
 </style>
 </head>
 <body>
+<div id="ustBant"><b>UTKU ZÜCCACİYE</b><span id="saat"></span></div>
 <div id="sekmeler">
   <button id="t-satis" class="secili">SATIŞ</button>
   <button id="t-urunler">ÜRÜNLER</button>
@@ -176,6 +188,9 @@ if (location.search === '?test') {
 }
 
 // ---- yardımcılar ----
+const stokRozet = n => n <= 0 ? ` <span class="rozet">Stok yok</span>` : '';
+// Üst bant saati: 30 sn'de bir yenilenir.
+const saatYaz = () => { $('saat').textContent = new Date().toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // sonraki okutma eski metnin yerine geçer. Form açıkken okutma aramaya değil formun barkod alanına gitmeli.
@@ -282,8 +297,9 @@ const kasa = o => (o.veresiyeKurus ? `<span style="margin-left:16px">Veresiye ${
 $('yeniUrunAc').onclick = tek(() => { temizle(); yeniOnDeger = { barkod: '', ad: '' }; mod = 'yeni'; ciz(); });
 $('raporDugme').onclick = tek(async () => {
   const aylar = aylaraGrupla(await api('GET', '/api/rapor'));
+  const enCok = Math.max(1, ...aylar.map(a => a.satisKurus));   // ay satırının arka plan çubuğu en iyi aya göre
   $('raporIc').innerHTML = !aylar.length ? '<p class="ad">Henüz satış yok</p>' : aylar.map(a => `
-    <div class="ay"><span><span class="ok">▸ </span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}${kasa(a)}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
+    <div class="ay" style="--oran:${Math.round(100 * Math.max(0, a.satisKurus) / enCok)}%"><span><span class="ok">▸ </span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}${kasa(a)}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
     <div hidden>${a.gunler.map(g => `<div class="gun"><span>${esc(tarih(g.gun, { day: 'numeric', month: 'long' }) + ' ' + tarih(g.gun, { weekday: 'long' }))}${
       g.alissizSatir > 0 ? `<span class="eksik">⚠ ${g.alissizSatir} satırda alış fiyatı yok</span>` : ''}${kasa(g)}</span>${tutar(g.satisKurus)}${tutar(g.karKurus)}</div>`).join('')}</div>`).join('');
   $('raporIc').querySelectorAll('.ay').forEach(d => d.onclick = () => {
@@ -433,17 +449,17 @@ function ciz() {
   if (sekme === 'borc') { L.hidden = true; cubukCiz(); return; }   // #alan borç ekranına ait (borcListeCiz / borcDetayCiz)
   L.hidden = !liste.length;
   L.innerHTML = liste.map((u, i) =>
-    `<div data-i="${i}" class="${i === secili ? 'sec' : ''}"><span>${esc(u.ad)}</span><span>${fiyatYaz(u.satisKurus)} &nbsp; stok: ${u.stok}</span></div>`).join('');
+    `<div data-i="${i}" class="${i === secili ? 'sec' : ''}"><span>${esc(u.ad)}</span><span>${fiyatYaz(u.satisKurus)} &nbsp; stok: ${u.stok}${stokRozet(u.stok)}</span></div>`).join('');
   L.querySelectorAll('div').forEach(d => d.onmousedown = ev => { ev.preventDefault(); sec(liste[+d.dataset.i]); });
 
   const A = $('alan');
-  const U = uyari ? `<p id="uyari" class="ad" style="color:#e65100">${esc(uyari)}</p>` : '';
+  const U = uyari ? `<p id="uyari" class="ad" style="color:var(--turuncu)">${esc(uyari)}</p>` : '';
   if (sekme === 'satis') A.innerHTML = U + sepetHtml();
   else if (uyari) A.innerHTML = U;
   else if (mod === 'yok') A.innerHTML = `<div class="satir"><button class="buyuk" id="yeniDugme">Yeni ürün olarak ekle</button></div>`;
   else if (mod === 'urun') A.innerHTML = `
-      <div class="ad">${esc(urun.ad)}</div>
-      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}</span></div>
+      <div class="ad">${esc(urun.ad)}${urun.pasif ? ' <span class="rozet gri">Pasif</span>' : ''}</div>
+      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}${stokRozet(urun.stok)}</span></div>
       <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni satış fiyatı: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
         Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"> (boş = değişmez)</div>
       <div class="satir"><button class="buyuk" id="stogaEkle">STOĞA EKLE</button></div>
@@ -469,6 +485,7 @@ function ciz() {
 function sepetHtml() {
   const s = sepetler[acik];
   return `<table id="sepet"><tr><th>Ürün</th><th>Adet</th><th>Fiyat</th><th>Tutar</th><th></th></tr>
+    ${s.satirlar.length ? '' : '<tr><td colspan="5" class="bos">Barkod okutun veya ürün adını yazın</td></tr>'}
     ${s.satirlar.map((r, i) => `<tr>
       <td>${esc(r.ad)}${r.stok <= 0 ? `<div class="kirmizi">Stokta yok (stok: ${r.stok})</div>` : ''}</td>
       <td><input type="text" id="sa${i}" value="${r.adet}"></td>
@@ -646,7 +663,7 @@ async function borcListe(q = '') {
   if (my !== bSayac || sekme !== 'borc' || bMusteri) return;   // eski yanıt
   if (!q) $('bToplam').textContent = 'Toplam alacak: ' + fiyatYaz(l.reduce((t, m) => t + Math.max(m.borcKurus, 0), 0)) + ' TL';
   $('bListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}" class="${m.borcKurus === 0 ? 'soluk' : ''}"><span>${esc(m.ad)}</span><span>${esc(m.telefon)}</span><span>${fiyatYaz(m.borcKurus)} TL</span><span>${
-    m.borcTarihi ? (n => n === 0 ? 'bugün' : n + ' gündür')(gunFarki(m.borcTarihi, new Date())) : ''}</span></div>`).join('') : '<div>Müşteri bulunamadı</div>';
+    m.borcTarihi ? (n => n === 0 ? 'bugün' : n + ' gündür')(gunFarki(m.borcTarihi, new Date())) : ''}</span></div>`).join('') : `<div class="bos">${q ? 'Müşteri bulunamadı' : 'Borçlu müşteri yok'}</div>`;
   $('bListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => borcDetay(l[+d.dataset.i].id)));
 }
 async function borcDetay(id) {
@@ -740,6 +757,7 @@ async function sonYenile() {
 }
 
 sekmeDegis('satis');
+saatYaz(); setInterval(saatYaz, 30000);
 </script>
 </body>
 </html>
