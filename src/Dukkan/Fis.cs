@@ -6,7 +6,11 @@ namespace Dukkan;
 
 public static class Fis
 {
-    const int Genislik = 42; // 80 mm rulo, Consolas 9
+    const int Genislik = 42; // 80 mm rulo
+
+    // 42 sütun basılabilir alana sığsın: Rongta 80 mm'de alan ~72 mm, Consolas 9 ise ~73 mm tutar (sağ kenar kesilir).
+    // Consolas karakter genişliği 0,55 em; alan 1/100 inç (PrintableArea), 1 inç = 72 punto.
+    public static float YaziBoyu(float alanYuzdeInc) => alanYuzdeInc <= 0 ? 9f : Math.Min(9f, alanYuzdeInc * 0.72f / (Genislik * 0.5498f) * 0.98f);
 
     static string Tutar(long kurus) => (kurus / 100m).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
@@ -47,14 +51,28 @@ public static class Fis
     {
         using var doc = new PrintDocument { PrintController = new StandardPrintController() };
         if (!doc.PrinterSettings.IsValid) throw new MagazaHatasi("Yazıcı bulunamadı");
-        using var yazi = new Font("Consolas", 9);
+        var boy = YaziBoyu(doc.DefaultPageSettings.PrintableArea.Width);
+        using var yazi = new Font("Consolas", boy);
+        using var kalin = new Font("Consolas", boy, FontStyle.Bold);   // Consolas kalın da aynı genişlikte: 42 sütun bozulmaz
+        using var baslik = new Font("Consolas", 13, FontStyle.Bold);
+        using var orta = new StringFormat { Alignment = StringAlignment.Center };
         doc.PrintPage += (_, e) =>
         {
+            var g = e.Graphics!;
+            var genislik = g.MeasureString(new string('-', Genislik), yazi).Width;
             float y = 0;
-            foreach (var s in satirlar)
+            for (int i = 0; i < satirlar.Count; i++)
             {
-                e.Graphics!.DrawString(s, yazi, Brushes.Black, 0, y);
-                y += yazi.GetHeight(e.Graphics);
+                var s = satirlar[i];
+                if (i == 0)   // dükkan adı: büyük, kalın, ortalı
+                {
+                    g.DrawString(s.Trim(), baslik, Brushes.Black, new RectangleF(0, y, genislik, baslik.GetHeight(g)), orta);
+                    y += baslik.GetHeight(g);
+                    continue;
+                }
+                var f = s.StartsWith("TOPLAM") ? kalin : yazi;
+                g.DrawString(s, f, Brushes.Black, 0, y);
+                y += f.GetHeight(g);
             }
             e.HasMorePages = false;
         };

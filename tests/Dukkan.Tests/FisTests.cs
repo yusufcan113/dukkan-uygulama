@@ -53,4 +53,14 @@ public class FisTests
         Assert.Contains(l, s => s.Contains("25 x 1234,50"));
         Assert.Contains(l, s => s.Contains("30862,50"));
     }
+
+    [Fact]
+    public void YaziBoyu_72mm_alana_sigar_genis_kagitta_9_punto()
+    {
+        var alan = 72 / 25.4f * 100;   // 72 mm, 1/100 inç
+        var boy = Fis.YaziBoyu(alan);
+        Assert.True(boy < 9 && 42 * 0.5498f * boy <= alan * 0.72f);
+        Assert.Equal(9f, Fis.YaziBoyu(800));
+        Assert.Equal(9f, Fis.YaziBoyu(0));   // sürücü alanı bildirmezse
+    }
 }
