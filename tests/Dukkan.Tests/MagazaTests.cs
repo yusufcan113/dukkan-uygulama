@@ -30,6 +30,15 @@ public class MagazaTests
     }
 
     [Fact]
+    public void MusteriAra_kelimeleri_ayri_ayri_ve_sirasiz_arar()
+    {
+        var m = Yeni(); m.YeniMusteri("Ayşe Nur Yılmaz", null); m.YeniMusteri("Ayşe Kaya", null);
+        Assert.Equal("Ayşe Nur Yılmaz", Assert.Single(m.MusteriAra("ayşe yılmaz")).Ad);
+        Assert.Single(m.MusteriAra("yilmaz ayse"));
+        Assert.Equal(2, m.MusteriAra("ayşe").Count);
+    }
+
+    [Fact]
     public void AdaGoreAra_joker_karakterleri_harfiyen_arar()
     {
         var m = Yeni(); m.YeniUrun(null, "A_B KUTU", 100); m.YeniUrun(null, "AXB KUTU", 100);

@@ -52,19 +52,29 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            // Her kelime adın içinde, sırası önemsiz: "titiz fırça" -> "TİTİZ WC FIRÇA".
-            var kelimeler = Metin.Normalize(metin ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (kelimeler.Length == 0) return [];
-            var kosul = string.Join(" AND ", kelimeler.Select((_, i) => $"ad_arama LIKE @p{i} ESCAPE '\\'"));
+            var (kosul, desenler) = KelimeAramasi(metin ?? "");
+            if (desenler.Length == 0) return [];
             return Liste(
                 $"SELECT {Kolonlar} FROM urun WHERE pasif=0 AND {kosul} ORDER BY ad LIMIT @l",
                 cmd =>
                 {
-                    for (int i = 0; i < kelimeler.Length; i++)
-                        cmd.Parameters.AddWithValue("@p" + i, "%" + Metin.LikeKacis(kelimeler[i]) + "%");
+                    DesenleriEkle(cmd, desenler);
                     cmd.Parameters.AddWithValue("@l", limit);
                 });
         }
+    }
+
+    // Her kelime ad_arama içinde, sırası önemsiz: "titiz fırça" -> "TİTİZ WC FIRÇA".
+    static (string Kosul, string[] Desenler) KelimeAramasi(string metin)
+    {
+        var k = Metin.Normalize(metin).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return (string.Join(" AND ", k.Select((_, i) => $"ad_arama LIKE @p{i} ESCAPE '\\'")),
+                k.Select(x => "%" + Metin.LikeKacis(x) + "%").ToArray());
+    }
+
+    static void DesenleriEkle(SqliteCommand cmd, string[] desenler)
+    {
+        for (int i = 0; i < desenler.Length; i++) cmd.Parameters.AddWithValue("@p" + i, desenler[i]);
     }
 
     public List<Urun> BarkodlaBul(string barkod)
@@ -432,10 +442,17 @@ public class Magaza(SqliteConnection c)
             var rakam = q.Replace(" ", "").Replace("-", "");
             var telefonla = rakam.Length >= 3 && rakam.All(char.IsAsciiDigit);
             using var cmd = c.CreateCommand();
-            cmd.CommandText = telefonla
-                ? "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20"
-                : "SELECT id, ad, telefon FROM musteri WHERE ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT 20";
-            cmd.Parameters.AddWithValue("@p", "%" + (telefonla ? rakam : Metin.LikeKacis(Metin.Normalize(q))) + "%");
+            if (telefonla)
+            {
+                cmd.CommandText = "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20";
+                cmd.Parameters.AddWithValue("@p", "%" + rakam + "%");
+            }
+            else
+            {
+                var (kosul, desenler) = KelimeAramasi(q);
+                cmd.CommandText = $"SELECT id, ad, telefon FROM musteri WHERE {kosul} ORDER BY ad LIMIT 20";
+                DesenleriEkle(cmd, desenler);
+            }
             return Ozetler(cmd);
         }
     }
