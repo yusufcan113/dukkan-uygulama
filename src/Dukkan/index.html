@@ -90,13 +90,15 @@
   #bListe, #raporIc { background: #fff; }
   .bos { color: #777; text-align: center !important; padding: 28px !important; font-size: 22px; background: #fff !important; }
   #ustBant { display: flex; justify-content: space-between; align-items: baseline; margin: -4px 0 8px; color: #445; }
-  #ustBant b { font-size: 22px; color: var(--ana); letter-spacing: .5px; }
+  #ustBant { align-items: center; }
+  #ustBant b { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 800; color: var(--ana); letter-spacing: 1px; }
+  #ustBant svg { width: 44px; height: 44px; }   /* uygulama ikonuyla aynı çanta (dukkan.ico) */
   .rozet { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .8em; font-weight: bold; color: #fff; background: var(--kirmizi); vertical-align: middle; }
   .rozet.gri { background: #777; }
 </style>
 </head>
 <body>
-<div id="ustBant"><b>UTKU ZÜCCACİYE</b><span id="saat"></span></div>
+<div id="ustBant"><b><svg viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="200" fill="#1565c0"/><path d="M290 400h444l76 450H214z" fill="#fff"/><path d="M380 395a132 165 0 0 1 264 0" fill="none" stroke="#fff" stroke-width="56"/><circle cx="408" cy="488" r="38" fill="#1565c0"/><circle cx="616" cy="488" r="38" fill="#1565c0"/></svg>UTKU ZÜCCACİYE</b><span id="saat"></span></div>
 <div id="sekmeler">
   <button id="t-satis" class="secili">SATIŞ</button>
   <button id="t-urunler">ÜRÜNLER</button>
