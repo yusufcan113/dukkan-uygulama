@@ -129,7 +129,7 @@ let mod = null;         // null | 'urun' | 'duzenle' | 'yeni' | 'yok'
 let liste = [], secili = -1, zamanlayici = null, sayac = 0;
 let uyari = '', yeniOnDeger = '';
 // Satış sekmesi: bekleyen müşteri sepetleri; okutma hep açık sepete gider.
-let sepetler = [{ no: 1, satirlar: [] }], acik = 0, sonNo = 1;
+let sepetler = [{ no: 1, satirlar: [] }], acik = 0, sonNo = 1, kaydediliyor = false;
 
 function temizle() {
   clearTimeout(zamanlayici); sayac++;
@@ -215,6 +215,8 @@ function sec(u) { dene(async () => { await ac(u); }); }
 async function ac(u) {
   const t = await api('GET', '/api/urun/' + u.id);   // güncel stok/fiyat
   liste = []; secili = -1; uyari = '';
+  // Fiş kaydedilirken eklenen satır, sepet kapanınca kaybolurdu: okutulan metin kutuda kalır, tekrar Enter.
+  if (sekme === 'satis' && kaydediliyor) throw new Error('Satış kaydediliyor, tekrar okutun');
   if (sekme === 'satis') sepeteEkle(sepetler[acik], t);
   else { urun = t; mod = 'urun'; }
   $('ara').value = '';
@@ -286,7 +288,10 @@ function cubukCiz() {
 function satirDegis(x) {
   const s = sepetler[acik], i = +x.id.slice(2), r = s.satirlar[i], adetMi = x.id[1] === 'a';
   hataYaz('');
-  try { if (adetMi) r.adet = adetOku(x.id); else r.birimKurus = fOku(x.id); }
+  try {
+    if (!adetMi) r.birimKurus = fOku(x.id);
+    else { const n = adetOku(x.id); if (n < 1) throw new Error('Adet geçersiz'); r.adet = n; }
+  }
   catch (e) { hataYaz(e.message); }
   x.value = adetMi ? r.adet : fiyatYaz(r.birimKurus);
   $('st' + i).textContent = fiyatYaz(r.adet * r.birimKurus);
@@ -349,7 +354,9 @@ function fOku(id) {
 // ---- işlemler ----
 async function satisBitir() {
   const s = sepetler[acik];
-  await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })) });
+  kaydediliyor = true;
+  try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })) }); }
+  finally { kaydediliyor = false; }
   sepetKapat(s);   // yalnız başarıda: hata olursa sepet durur
   await sonYenile();
 }
