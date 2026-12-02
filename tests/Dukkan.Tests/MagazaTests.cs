@@ -21,6 +21,14 @@ public class MagazaTests
     }
 
     [Fact]
+    public void AdaGoreAra_bos_metinde_ilk_urunleri_alfabetik_getirir()
+    {
+        var m = Yeni(); m.YeniUrun(null, "KOVA", 1); m.YeniUrun(null, "ASKI", 1); m.YeniUrun(null, "BEZ", 1);
+        var p = m.YeniUrun(null, "AAA", 1); m.Duzenle(p, null, "AAA", 1, 0, pasif: true, null);
+        Assert.Equal(["ASKI", "BEZ"], m.AdaGoreAra("", 2).Select(u => u.Ad));
+    }
+
+    [Fact]
     public void AdaGoreAra_kelimeleri_ayri_ayri_ve_sirasiz_arar()
     {
         var m = Yeni(); m.YeniUrun(null, "TİTİZ WC FIRÇA", 1000); m.YeniUrun(null, "TİTİZ KOVA", 1000);

@@ -8,13 +8,14 @@
   * { box-sizing: border-box; }
   body { font: 20px/1.3 "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px 20px; background: #f4f4f4; color: #111; }
   #sekmeler { display: flex; gap: 12px; margin-bottom: 10px; }
-  #sekmeler button { flex: 1; font-size: 26px; font-weight: bold; padding: 12px; border: 3px solid #1565c0; background: #fff; color: #1565c0; border-radius: 8px; cursor: pointer; }
+  #sekmeler button { flex: 1; font-size: 28px; font-weight: bold; padding: 14px; border: 3px solid #1565c0; background: #fff; color: #1565c0; border-radius: 8px; cursor: pointer; }
   #sekmeler button.secili { background: #1565c0; color: #fff; }
   input[type=text] { font: inherit; padding: 8px 10px; border: 2px solid #888; border-radius: 6px; }
   #ara, #vAra { width: 100%; font-size: 26px; }
   #hata, #vHata { color: #c62828; font-weight: bold; min-height: 28px; margin: 6px 0 0; }
   #uyari { color: #e65100; font-weight: bold; }
   #liste { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
+  body[data-sekme=urunler] #liste { max-height: 520px; }   /* ilk 10 ürün kaydırmasız sığsın */
   #vListe { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
   #vListe:empty { display: none; }
   #liste div, #vListe div { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
@@ -24,9 +25,9 @@
   .kirmizi { color: #c62828; font-weight: bold; }
   .satir { margin: 12px 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .satir input[type=text] { width: 160px; }
-  .buyuk { font-size: 28px; font-weight: bold; padding: 12px 40px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; }
-  .orta { font-size: 24px; font-weight: bold; padding: 10px 28px; border: 2px solid #1565c0; border-radius: 8px; background: #fff; color: #1565c0; cursor: pointer; }
-  .kucuk { font-size: 20px; padding: 8px 18px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  .buyuk { font-size: 32px; font-weight: bold; padding: 14px 44px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; }
+  .orta { font-size: 26px; font-weight: bold; padding: 12px 32px; border: 2px solid #1565c0; border-radius: 8px; background: #fff; color: #1565c0; cursor: pointer; }
+  .kucuk { font-size: 22px; padding: 10px 22px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
   #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid #ccc; display: flex; gap: 16px; align-items: center; min-height: 44px; }
   #son .iptal { text-decoration: line-through; color: #777; }
   body { padding-bottom: 100px; }   /* sabit alt çubuğun altında içerik kalmasın */
@@ -35,7 +36,7 @@
   #sepet input[type=text] { width: 110px; }
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
-  #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  #cubuk button { font-size: 20px; padding: 10px 16px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
   /* Düğme ikonları: yazı rengini izleyen çizgi resimler (maske), HTML/JS'e dokunmadan. */
   #t-satis::before, #t-urunler::before, #t-borc::before, #satisBitir::before, #veresiye::before, #satisIptal::before, #fisYazdir::before, #stogaEkle::before, #duzenle::before, #bDuzenleAc::before, #bYeniAc::before, #yeniUrunAc::before, #raporDugme::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: .4em; vertical-align: -0.2em; background: currentColor; -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
   #t-satis { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%2720%27%20r%3D%271.5%27%2F%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2720%27%20r%3D%271.5%27%2F%3E%3Cpath%20d%3D%27M2%203h3l2.7%2012.4a1%201%200%200%200%201%20.8h9.6a1%201%200%200%200%201-.8L21%207H6%27%2F%3E%3C%2Fsvg%3E"); }
@@ -64,7 +65,11 @@
   #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
   #raporIc .gun { padding-left: 30px; }
   #raporIc .eksik { margin-left: 16px; color: #e65100; font-weight: bold; }
-  #cubuk button.acik { font-size: 24px; font-weight: bold; padding: 12px 22px; background: #1565c0; color: #fff; border-color: #1565c0; }
+  #cubuk button.acik { font-size: 26px; font-weight: bold; padding: 14px 24px; background: #1565c0; color: #fff; border-color: #1565c0; }
+  #onay { border: 0; border-radius: 12px; padding: 28px 32px; min-width: 460px; max-width: 700px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  #onay::backdrop { background: rgba(0,0,0,.45); }
+  #onay p { font-size: 26px; font-weight: bold; margin: 0 0 24px; }
+  #onay div { display: flex; gap: 16px; justify-content: flex-end; }
 </style>
 </head>
 <body>
@@ -89,6 +94,7 @@
 <div id="alan"></div>
 <div id="son"></div>
 <div id="cubuk"></div>
+<dialog id="onay"><p id="onayYazi"></p><div><button class="buyuk" id="onayEvet">Evet</button><button class="orta" id="onayHayir">Hayır</button></div></dialog>
 
 <script>
 // ---- fiyat ----
@@ -168,6 +174,19 @@ function odak() {
   const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
   f.focus(); f.select();
 }
+// confirm() yerine: uygulamanın kendi onay penceresi. Odak "Hayır"da açılır, okuyucunun Enter'ı yanlışlıkla onaylamasın.
+function sor(yazi) {
+  const d = $('onay');
+  $('onayYazi').textContent = yazi;
+  return new Promise(tamam => {
+    d.onclose = () => tamam(d.returnValue === 'evet');
+    d.returnValue = '';
+    d.showModal();
+    $('onayHayir').focus();
+  });
+}
+$('onayEvet').onclick = () => $('onay').close('evet');
+$('onayHayir').onclick = () => $('onay').close();
 const kutuAcik = () => !$('veresiyeKutu').hidden;
 const hataYaz = m => { $(kutuAcik() ? 'vHata' : 'hata').textContent = m || ''; };   // kutu açıkken hata kutuda görünsün
 
@@ -213,10 +232,20 @@ function temizle() {
   urun = null; mod = null; liste = []; secili = -1; uyari = '';
   $('ara').value = '';
   ciz();
+  if (sekme === 'urunler') ilkUrunler();
+}
+// ÜRÜNLER boşken ekran boş durmasın: alfabeye göre ilk 10 ürün.
+async function ilkUrunler() {
+  const my = sayac;
+  try {
+    const l = await api('GET', '/api/ara?q=&n=10');
+    if (my === sayac && sekme === 'urunler' && !$('ara').value.trim() && !mod && !urun) listeGoster(l);   // bu arada yazıldıysa/açıldıysa dokunma
+  } catch (e) { hataYaz(e.message); }
 }
 
 function sekmeDegis(s) {
   sekme = s;
+  document.body.dataset.sekme = s;
   $('t-satis').classList.toggle('secili', s === 'satis');
   $('t-urunler').classList.toggle('secili', s === 'urunler');
   $('t-borc').classList.toggle('secili', s === 'borc');
@@ -255,6 +284,7 @@ function raporKapat() { $('rapor').hidden = true; odak(); }
 $('raporKapat').onclick = raporKapat;
 // Pencere açıkken Esc yalnız pencereyi kapatsın (arama kutusunu silmesin).
 document.addEventListener('keydown', e => {
+  if ($('onay').open) return;   // onay sorusu açıkken Esc yalnız soruyu kapatsın
   if (e.key === 'Escape' && !$('rapor').hidden) { e.stopPropagation(); raporKapat(); }
   else if (e.key === 'Escape' && kutuAcik()) { e.stopPropagation(); kutuKapat(); odak(); }
 }, true);
@@ -348,7 +378,7 @@ async function enter(q) {
   if (aktif.length > 1) return listeGoster(aktif);
   if (hepsi.length) {
     if (sekme === 'satis') { listeGoster([]); uyari = 'Bu ürün pasif'; return ciz(); }
-    if (confirm('Bu ürün pasif, aktifleştirilsin mi?')) {
+    if (await sor('Bu ürün pasif, aktifleştirilsin mi?')) {
       const u = hepsi[0];
       await api('PUT', '/api/urun/' + u.id, { barkod: u.barkod, ad: u.ad, satisKurus: u.satisKurus, stok: u.stok, pasif: false, alisKurus: u.alisKurus });
       return ac({ ...u, pasif: false });
@@ -402,13 +432,13 @@ function ciz() {
   else if (mod === 'urun') A.innerHTML = `
       <div class="ad">${esc(urun.ad)}</div>
       <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}</span></div>
-      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
+      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni satış fiyatı: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
         Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"> (boş = değişmez)</div>
       <div class="satir"><button class="buyuk" id="stogaEkle">STOĞA EKLE</button></div>
       <div class="satir"><button class="kucuk" id="duzenle">Düzenle</button></div>`;
   else if (mod === 'duzenle') A.innerHTML = `
       <div class="satir">Ad: <input type="text" id="f-ad" style="width:480px" value="${esc(urun.ad)}"></div>
-      <div class="satir">Fiyat: <input type="text" id="f-fiyat" value="${fiyatYaz(urun.satisKurus)}">
+      <div class="satir">Satış fiyatı: <input type="text" id="f-fiyat" value="${fiyatYaz(urun.satisKurus)}">
         Alış fiyatı: <input type="text" id="f-alis" value="${alisYaz(urun.alisKurus)}">
         Stok: <input type="text" id="f-stok" value="${urun.stok}"></div>
       <div class="satir">Barkod: <input type="text" id="f-barkod" value="${esc(urun.barkod)}">
@@ -417,7 +447,7 @@ function ciz() {
   else if (mod === 'yeni') A.innerHTML = `
       <div class="satir">Barkod: <input type="text" id="y-barkod" value="${esc(yeniOnDeger.barkod)}"></div>
       <div class="satir">Ad: <input type="text" id="y-ad" style="width:480px" value="${esc(yeniOnDeger.ad)}"></div>
-      <div class="satir">Fiyat: <input type="text" id="y-fiyat"> Alış fiyatı: <input type="text" id="y-alis"> Adet: <input type="text" id="y-adet" value="0"></div>
+      <div class="satir">Satış fiyatı: <input type="text" id="y-fiyat"> Alış fiyatı: <input type="text" id="y-alis"> Adet: <input type="text" id="y-adet" value="0"></div>
       <div class="satir"><button class="buyuk" id="yeniKaydet">Kaydet</button><button class="kucuk" id="vazgec">Vazgeç</button></div>`;
   else A.innerHTML = '';
   baglan();
@@ -499,7 +529,7 @@ function baglan() {
   });
   b('satisIptal', async () => {
     const s = sepetler[acik];
-    if (s.satirlar.length && !confirm('Bu satış silinsin mi?')) return;
+    if (s.satirlar.length && !await sor('Bu satış silinsin mi?')) return;
     if (sepetler.length === 1) { s.satirlar = []; ciz(); } else sepetKapat(s);
   });
   b('stogaEkle', stogaEkle);
@@ -549,7 +579,7 @@ async function kaydet() {
   if (!/^-?\d+$/.test(st)) throw new Error('Stok geçersiz');
   if (barkod && barkod !== (urun.barkod || '')) {
     const diger = (await api('GET', '/api/barkod?b=' + encodeURIComponent(barkod))).filter(u => u.id !== urun.id);
-    if (diger.length && !confirm(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
+    if (diger.length && !await sor(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
   }
   await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked, alisKurus: alis });
   await ac(urun); await sonYenile();
@@ -663,12 +693,12 @@ function borcDetayCiz() {
     await borcDetay(id);
   });
   $('bTablo').querySelectorAll('[data-fis]').forEach(b => b.onclick = tek(async () => {
-    if (!confirm('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')) return;
+    if (!await sor('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')) return;
     await api('POST', '/api/veresiye-iptal/' + b.dataset.fis);
     await borcDetay(m.id);
   }));
   $('bTablo').querySelectorAll('[data-borc]').forEach(b => b.onclick = tek(async () => {
-    if (!confirm('Bu kayıt iptal edilsin mi?')) return;
+    if (!await sor('Bu kayıt iptal edilsin mi?')) return;
     await api('POST', '/api/borc-iptal/' + b.dataset.borc);
     await borcDetay(m.id);
   }));
@@ -690,7 +720,7 @@ async function sonYenile() {
     (s.iptal ? '' : '<button class="kucuk" id="geriAl">Geri al</button>');
   const g = $('geriAl');
   if (g) g.onclick = tek(async () => {
-    if (!confirm('Son işlem geri alınsın mı?')) return;
+    if (!await sor('Son işlem geri alınsın mı?')) return;
     await api('POST', '/api/geri-al/' + s.hareketId);
     if (urun) await ac(urun);
     await sonYenile();

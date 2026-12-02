@@ -53,9 +53,9 @@ public class Magaza(SqliteConnection c)
         lock (_kilit)
         {
             var (kosul, desenler) = KelimeAramasi(metin ?? "");
-            if (desenler.Length == 0) return [];
+            // Boş metin: ilk ürünler (ÜRÜNLER sekmesi boşken gösterilir).
             return Liste(
-                $"SELECT {Kolonlar} FROM urun WHERE pasif=0 AND {kosul} ORDER BY ad LIMIT @l",
+                $"SELECT {Kolonlar} FROM urun WHERE pasif=0{(desenler.Length > 0 ? " AND " + kosul : "")} ORDER BY ad LIMIT @l",
                 cmd =>
                 {
                     DesenleriEkle(cmd, desenler);
