@@ -11,6 +11,7 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationIcon>dukkan.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

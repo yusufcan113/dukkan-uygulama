@@ -9,6 +9,8 @@ public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, lo
 
 public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
+public record FisKalemi(string Ad, long Adet, long BirimKurus);
+
 public record Musteri(long Id, string Ad, string? Telefon);
 
 public record MusteriOzet(long Id, string Ad, string? Telefon, long BorcKurus, string? BorcTarihi);
@@ -50,16 +52,29 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            var n = Metin.Normalize(metin ?? "");
-            if (n.Length == 0) return [];
+            var (kosul, desenler) = KelimeAramasi(metin ?? "");
+            // Boş metin: ilk ürünler (ÜRÜNLER sekmesi boşken gösterilir).
             return Liste(
-                $"SELECT {Kolonlar} FROM urun WHERE pasif=0 AND ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT @l",
+                $"SELECT {Kolonlar} FROM urun WHERE pasif=0{(desenler.Length > 0 ? " AND " + kosul : "")} ORDER BY ad LIMIT @l",
                 cmd =>
                 {
-                    cmd.Parameters.AddWithValue("@p", "%" + Metin.LikeKacis(n) + "%");
+                    DesenleriEkle(cmd, desenler);
                     cmd.Parameters.AddWithValue("@l", limit);
                 });
         }
+    }
+
+    // Her kelime ad_arama içinde, sırası önemsiz: "titiz fırça" -> "TİTİZ WC FIRÇA".
+    static (string Kosul, string[] Desenler) KelimeAramasi(string metin)
+    {
+        var k = Metin.Normalize(metin).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return (string.Join(" AND ", k.Select((_, i) => $"ad_arama LIKE @p{i} ESCAPE '\\'")),
+                k.Select(x => "%" + Metin.LikeKacis(x) + "%").ToArray());
+    }
+
+    static void DesenleriEkle(SqliteCommand cmd, string[] desenler)
+    {
+        for (int i = 0; i < desenler.Length; i++) cmd.Parameters.AddWithValue("@p" + i, desenler[i]);
     }
 
     public List<Urun> BarkodlaBul(string barkod)
@@ -169,6 +184,28 @@ public class Magaza(SqliteConnection c)
             }
             tx.Commit();
             return fisId!.Value;
+        }
+    }
+
+    public (string Tarih, List<FisKalemi> Kalemler) FisKalemleri(long fisId)
+    {
+        lock (_kilit)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                SELECT h.tarih, u.ad, h.adet, h.birim_kurus FROM hareket h JOIN urun u ON u.id = h.urun_id
+                WHERE h.fis_id=@f AND h.iptal_tarih IS NULL ORDER BY h.id
+                """;
+            cmd.Parameters.AddWithValue("@f", fisId);
+            using var r = cmd.ExecuteReader();
+            string? tarih = null;
+            var kalemler = new List<FisKalemi>();
+            while (r.Read())
+            {
+                tarih = r.GetString(0);
+                kalemler.Add(new(r.GetString(1), r.GetInt64(2), r.GetInt64(3)));
+            }
+            return tarih is null ? throw new MagazaHatasi("Fiş bulunamadı") : (tarih, kalemler);
         }
     }
 
@@ -405,10 +442,17 @@ public class Magaza(SqliteConnection c)
             var rakam = q.Replace(" ", "").Replace("-", "");
             var telefonla = rakam.Length >= 3 && rakam.All(char.IsAsciiDigit);
             using var cmd = c.CreateCommand();
-            cmd.CommandText = telefonla
-                ? "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20"
-                : "SELECT id, ad, telefon FROM musteri WHERE ad_arama LIKE @p ESCAPE '\\' ORDER BY ad LIMIT 20";
-            cmd.Parameters.AddWithValue("@p", "%" + (telefonla ? rakam : Metin.LikeKacis(Metin.Normalize(q))) + "%");
+            if (telefonla)
+            {
+                cmd.CommandText = "SELECT id, ad, telefon FROM musteri WHERE REPLACE(REPLACE(telefon,' ',''),'-','') LIKE @p ORDER BY ad LIMIT 20";
+                cmd.Parameters.AddWithValue("@p", "%" + rakam + "%");
+            }
+            else
+            {
+                var (kosul, desenler) = KelimeAramasi(q);
+                cmd.CommandText = $"SELECT id, ad, telefon FROM musteri WHERE {kosul} ORDER BY ad LIMIT 20";
+                DesenleriEkle(cmd, desenler);
+            }
             return Ozetler(cmd);
         }
     }

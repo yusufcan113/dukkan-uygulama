@@ -6,60 +6,106 @@
 <title>Dükkan</title>
 <style>
   * { box-sizing: border-box; }
-  body { font: 20px/1.3 "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px 20px; background: #f4f4f4; color: #111; }
+  /* Renkler tek yerde: değiştirmek için yalnız burası. */
+  :root { --ana: #1565c0; --ana-acik: #bbdefb; --ana-soluk: #eaf0f8; --yesil: #2e7d32; --kirmizi: #c62828; --turuncu: #e65100; --zemin: #eef1f5; --cizgi: #d5dbe3; }
+  body { font: 20px/1.3 "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px 20px; background: var(--zemin); color: #111; font-variant-numeric: tabular-nums; }
   #sekmeler { display: flex; gap: 12px; margin-bottom: 10px; }
-  #sekmeler button { flex: 1; font-size: 26px; font-weight: bold; padding: 12px; border: 3px solid #1565c0; background: #fff; color: #1565c0; border-radius: 8px; cursor: pointer; }
-  #sekmeler button.secili { background: #1565c0; color: #fff; }
+  #sekmeler button { flex: 1; font-size: 28px; font-weight: bold; padding: 14px; border: 3px solid var(--ana); background: #fff; color: var(--ana); border-radius: 8px; cursor: pointer; }
+  #sekmeler button.secili { background: var(--ana); color: #fff; }
   input[type=text] { font: inherit; padding: 8px 10px; border: 2px solid #888; border-radius: 6px; }
   #ara, #vAra { width: 100%; font-size: 26px; }
-  #hata, #vHata { color: #c62828; font-weight: bold; min-height: 28px; margin: 6px 0 0; }
-  #uyari { color: #e65100; font-weight: bold; }
-  #liste { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
-  #vListe { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
+  #hata, #vHata { color: var(--kirmizi); font-weight: bold; min-height: 28px; margin: 6px 0 0; }
+  #uyari { color: var(--turuncu); font-weight: bold; }
+  #liste { background: #fff; border: 2px solid var(--cizgi); border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
+  body[data-sekme=urunler] #liste { max-height: 520px; }   /* ilk 10 ürün kaydırmasız sığsın */
+  #vListe { background: #fff; border: 2px solid var(--cizgi); border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
   #vListe:empty { display: none; }
   #liste div, #vListe div { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
-  #liste div.sec { background: #bbdefb; }
+  #liste div.sec { background: var(--ana-acik); }
   .ad { font-size: 40px; font-weight: bold; margin: 12px 0 0; }
   .fiyat { font-size: 40px; font-weight: bold; margin-right: 30px; }
-  .kirmizi { color: #c62828; font-weight: bold; }
+  .kirmizi { color: var(--kirmizi); font-weight: bold; }
   .satir { margin: 12px 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .satir input[type=text] { width: 160px; }
-  .buyuk { font-size: 28px; font-weight: bold; padding: 12px 40px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; }
-  .orta { font-size: 24px; font-weight: bold; padding: 10px 28px; border: 2px solid #1565c0; border-radius: 8px; background: #fff; color: #1565c0; cursor: pointer; }
-  .kucuk { font-size: 20px; padding: 8px 18px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
-  #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid #ccc; display: flex; gap: 16px; align-items: center; min-height: 44px; }
+  .buyuk { font-size: 32px; font-weight: bold; padding: 14px 44px; border: 0; border-radius: 8px; background: var(--yesil); color: #fff; cursor: pointer; }
+  .orta { font-size: 26px; font-weight: bold; padding: 12px 32px; border: 2px solid var(--ana); border-radius: 8px; background: #fff; color: var(--ana); cursor: pointer; }
+  .kucuk { font-size: 22px; padding: 10px 22px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--cizgi); display: flex; gap: 16px; align-items: center; min-height: 44px; }
   #son .iptal { text-decoration: line-through; color: #777; }
   body { padding-bottom: 100px; }   /* sabit alt çubuğun altında içerik kalmasın */
   #sepet { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
-  #sepet th, #sepet td { padding: 6px 10px; border-bottom: 1px solid #ddd; text-align: left; }
+  #sepet th, #sepet td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); text-align: left; }
   #sepet input[type=text] { width: 110px; }
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
-  #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  #cubuk button { font-size: 20px; padding: 10px 16px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  /* Düğme ikonları: yazı rengini izleyen çizgi resimler (maske), HTML/JS'e dokunmadan. */
+  #t-satis::before, #t-urunler::before, #t-borc::before, #satisBitir::before, #veresiye::before, #satisIptal::before, #fisYazdir::before, #stogaEkle::before, #duzenle::before, #bDuzenleAc::before, #bYeniAc::before, #yeniUrunAc::before, #raporDugme::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: .4em; vertical-align: -0.2em; background: currentColor; -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+  #t-satis { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%2720%27%20r%3D%271.5%27%2F%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2720%27%20r%3D%271.5%27%2F%3E%3Cpath%20d%3D%27M2%203h3l2.7%2012.4a1%201%200%200%200%201%20.8h9.6a1%201%200%200%200%201-.8L21%207H6%27%2F%3E%3C%2Fsvg%3E"); }
+  #t-urunler { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M21%208%2012%203%203%208v8l9%205%209-5z%27%2F%3E%3Cpath%20d%3D%27M3%208l9%205%209-5M12%2013v8%27%2F%3E%3C%2Fsvg%3E"); }
+  #t-borc { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2019.5A2.5%202.5%200%200%201%206.5%2017H20V3H6.5A2.5%202.5%200%200%200%204%205.5z%27%2F%3E%3Cpath%20d%3D%27M4%2019.5A2.5%202.5%200%200%200%206.5%2022H20v-5M8%207h8M8%2011h6%27%2F%3E%3C%2Fsvg%3E"); }
+  #satisBitir { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%206%209%2017l-5-5%27%2F%3E%3C%2Fsvg%3E"); }
+  #veresiye { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%277%27%20r%3D%274%27%2F%3E%3Cpath%20d%3D%27M2%2021v-2a4%204%200%200%201%204-4h4%27%2F%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2717%27%20r%3D%274%27%2F%3E%3Cpath%20d%3D%27M18%2015v2l1.3%201.3%27%2F%3E%3C%2Fsvg%3E"); }
+  #satisIptal { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M18%206%206%2018M6%206l12%2012%27%2F%3E%3C%2Fsvg%3E"); }
+  #fisYazdir { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%209V2h12v7%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%279%27%20width%3D%2720%27%20height%3D%278%27%20rx%3D%272%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2714%27%20width%3D%2712%27%20height%3D%278%27%2F%3E%3C%2Fsvg%3E"); }
+  #stogaEkle { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%2011V8l-8-5-8%205v8l8%205%202-1.2%27%2F%3E%3Cpath%20d%3D%27M4%208l8%205%208-5M12%2013v8M19%2015v6M16%2018h6%27%2F%3E%3C%2Fsvg%3E"); }
+  #duzenle { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M17%203a2.8%202.8%200%200%201%204%204L7.5%2020.5%202%2022l1.5-5.5z%27%2F%3E%3C%2Fsvg%3E"); }
+  #bDuzenleAc { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M17%203a2.8%202.8%200%200%201%204%204L7.5%2020.5%202%2022l1.5-5.5z%27%2F%3E%3C%2Fsvg%3E"); }
+  #bYeniAc { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%277%27%20r%3D%274%27%2F%3E%3Cpath%20d%3D%27M2%2021v-2a4%204%200%200%201%204-4h6a4%204%200%200%201%204%204v2M19%208v6M16%2011h6%27%2F%3E%3C%2Fsvg%3E"); }
+  #yeniUrunAc { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%2011V8l-8-5-8%205v8l8%205%202-1.2%27%2F%3E%3Cpath%20d%3D%27M4%208l8%205%208-5M12%2013v8M19%2015v6M16%2018h6%27%2F%3E%3C%2Fsvg%3E"); }
+  #raporDugme { --ik: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M3%203v18h18%27%2F%3E%3Cpath%20d%3D%27M8%2017v-5M13%2017V8M18%2017v-6%27%2F%3E%3C%2Fsvg%3E"); }
   #raporSatir[hidden], #rapor[hidden], #veresiyeKutu[hidden], #son[hidden], #bYeni[hidden] { display: none; }
-  #bListe div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #ddd; background: #fff; }
+  #bListe div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--cizgi); background: #fff; }
   #bListe [data-i] { display: grid; grid-template-columns: 1fr 240px 200px 140px; gap: 12px; }
   #bListe [data-i] span:nth-child(3) { text-align: right; font-weight: bold; }
   #bListe .soluk { color: #999; }
   #bTablo { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
-  #bTablo td { padding: 6px 10px; border-bottom: 1px solid #ddd; }
-  #bTablo .fisBas td { background: #f0f4fa; }
+  #bTablo td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); }
+  #bTablo .fisBas td { background: var(--ana-soluk); }
   #rapor, #veresiyeKutu { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
-  #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #ddd; }
-  #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
+  #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--cizgi); }
+  #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: linear-gradient(90deg, #90caf9 var(--oran, 0%), var(--ana-soluk) var(--oran, 0%)); }
   #raporIc .gun { padding-left: 30px; }
-  #raporIc .eksik { margin-left: 16px; color: #e65100; font-weight: bold; }
-  #cubuk button.acik { font-size: 24px; font-weight: bold; padding: 12px 22px; background: #1565c0; color: #fff; border-color: #1565c0; }
+  #raporIc .eksik { margin-left: 16px; color: var(--turuncu); font-weight: bold; }
+  #cubuk button.acik { font-size: 26px; font-weight: bold; padding: 14px 24px; background: var(--ana); color: #fff; border-color: var(--ana); }
+  #onay { border: 0; border-radius: 12px; padding: 28px 32px; min-width: 460px; max-width: 700px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  #onay::backdrop { background: rgba(0,0,0,.45); }
+  #onay p { font-size: 26px; font-weight: bold; margin: 0 0 24px; }
+  #onay div { display: flex; gap: 16px; justify-content: flex-end; }
+  /* Düğme geri bildirimi: üstüne gelince koyulaşır, basınca çöker, klavye odağı turuncu halka. */
+  button { transition: filter .1s, transform .05s; }
+  button:hover { filter: brightness(.92); }
+  button:active { transform: translateY(2px); filter: brightness(.85); }
+  button:focus-visible { outline: 3px solid #ff9800; outline-offset: 2px; }
+  input[type=text]:focus { outline: none; border-color: var(--ana); box-shadow: 0 0 0 2px var(--ana-acik); }   /* arama kutusu hep odakta: sakin mavi */
+  /* Sepet: başlık şeridi, sıra gölgesi, sayılar sağda, toplam kutusu. */
+  #sepet th { background: var(--ana-soluk); font-size: 18px; }
+  #sepet tr:nth-child(odd) td { background: #f7f9fc; }
+  #sepet th:nth-child(n+2):nth-child(-n+4), #sepet td:nth-child(n+2):nth-child(-n+4), #sepet td input { text-align: right; }
+  #sepet td:nth-child(4) { font-weight: bold; }
+  .fiyat:has(#toplam) { margin: 0; padding: 10px 24px; background: #fff; border: 2px solid var(--cizgi); border-left: 8px solid var(--yesil); border-radius: 8px; }
+  /* Kartlar: listeler ve tablolar zeminden ayrılsın. */
+  #sepet, #bTablo, #liste, #vListe, #bListe, #raporIc { border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  #sepet, #bTablo { overflow: hidden; border-collapse: separate; border-spacing: 0; }   /* collapse'ta köşe yuvarlanmaz */
+  #bListe, #raporIc { background: #fff; }
+  .bos { color: #777; text-align: center !important; padding: 28px !important; font-size: 22px; background: #fff !important; }
+  #ustBant { display: flex; justify-content: space-between; align-items: baseline; margin: -4px 0 8px; color: #445; }
+  #ustBant { align-items: center; }
+  #ustBant b { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 800; color: var(--ana); letter-spacing: 1px; }
+  #ustBant svg { width: 44px; height: 44px; }   /* uygulama ikonuyla aynı çanta (dukkan.ico) */
+  .rozet { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .8em; font-weight: bold; color: #fff; background: var(--kirmizi); vertical-align: middle; }
+  .rozet.gri { background: #777; }
 </style>
 </head>
 <body>
+<div id="ustBant"><b><svg viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="200" fill="#1565c0"/><path d="M290 400h444l76 450H214z" fill="#fff"/><path d="M380 395a132 165 0 0 1 264 0" fill="none" stroke="#fff" stroke-width="56"/><circle cx="408" cy="488" r="38" fill="#1565c0"/><circle cx="616" cy="488" r="38" fill="#1565c0"/></svg>UTKU ZÜCCACİYE</b><span id="saat"></span></div>
 <div id="sekmeler">
   <button id="t-satis" class="secili">SATIŞ</button>
   <button id="t-urunler">ÜRÜNLER</button>
   <button id="t-borc">BORÇ</button>
 </div>
 <input id="ara" type="text" autocomplete="off" placeholder="Barkod okut veya ürün adı yaz...">
-<div id="raporSatir" class="satir" hidden><button class="kucuk" id="raporDugme">Satış raporu</button></div>
+<div id="raporSatir" class="satir" hidden><button class="kucuk" id="raporDugme">Satış raporu</button><button class="orta" id="yeniUrunAc">+ Yeni ürün</button></div>
 <div id="rapor" hidden><div class="satir" style="justify-content:space-between"><span class="ad" style="margin:0">Satış raporu</span><button class="kucuk" id="raporKapat">Kapat</button></div><div id="raporIc"></div></div>
 <div id="veresiyeKutu" hidden>
   <div class="satir" style="justify-content:space-between"><span class="ad" style="margin:0">Veresiye — müşteri seç</span><button class="kucuk" id="vVazgec">Vazgeç</button></div>
@@ -69,10 +115,12 @@
   <div class="satir"><b>+ Yeni müşteri</b> Ad: <input type="text" id="vAd" style="width:320px"> Telefon: <input type="text" id="vTel" style="width:220px"><button class="buyuk" id="vKaydet">Kaydet</button></div>
 </div>
 <div id="hata"></div>
+<button class="orta" id="fisYazdir" hidden>FİŞ YAZDIR</button>
 <div id="liste" hidden></div>
 <div id="alan"></div>
 <div id="son"></div>
 <div id="cubuk"></div>
+<dialog id="onay"><p id="onayYazi"></p><div><button class="buyuk" id="onayEvet">Evet</button><button class="orta" id="onayHayir">Hayır</button></div></dialog>
 
 <script>
 // ---- fiyat ----
@@ -142,6 +190,9 @@ if (location.search === '?test') {
 }
 
 // ---- yardımcılar ----
+const stokRozet = n => n <= 0 ? ` <span class="rozet">Stok yok</span>` : '';
+// Üst bant saati: 30 sn'de bir yenilenir.
+const saatYaz = () => { $('saat').textContent = new Date().toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // sonraki okutma eski metnin yerine geçer. Form açıkken okutma aramaya değil formun barkod alanına gitmeli.
@@ -152,6 +203,19 @@ function odak() {
   const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
   f.focus(); f.select();
 }
+// confirm() yerine: uygulamanın kendi onay penceresi. Odak "Hayır"da açılır, okuyucunun Enter'ı yanlışlıkla onaylamasın.
+function sor(yazi) {
+  const d = $('onay');
+  $('onayYazi').textContent = yazi;
+  return new Promise(tamam => {
+    d.onclose = () => tamam(d.returnValue === 'evet');
+    d.returnValue = '';
+    d.showModal();
+    $('onayHayir').focus();
+  });
+}
+$('onayEvet').onclick = () => $('onay').close('evet');
+$('onayHayir').onclick = () => $('onay').close();
 const kutuAcik = () => !$('veresiyeKutu').hidden;
 const hataYaz = m => { $(kutuAcik() ? 'vHata' : 'hata').textContent = m || ''; };   // kutu açıkken hata kutuda görünsün
 
@@ -190,16 +254,27 @@ let liste = [], secili = -1, zamanlayici = null, sayac = 0;
 let uyari = '', yeniOnDeger = '';
 // Satış sekmesi: bekleyen müşteri sepetleri; okutma hep açık sepete gider.
 let sepetler = [{ no: 1, satirlar: [] }], acik = 0, sonNo = 1, kaydediliyor = false;
+let sonFisId = null;   // FİŞ YAZDIR: son bitirilen satış; yeni sepete ürün eklenince düşer
 
 function temizle() {
   clearTimeout(zamanlayici); sayac++;
   urun = null; mod = null; liste = []; secili = -1; uyari = '';
   $('ara').value = '';
   ciz();
+  if (sekme === 'urunler') ilkUrunler();
+}
+// ÜRÜNLER boşken ekran boş durmasın: alfabeye göre ilk 10 ürün.
+async function ilkUrunler() {
+  const my = sayac;
+  try {
+    const l = await api('GET', '/api/ara?q=&n=10');
+    if (my === sayac && sekme === 'urunler' && !$('ara').value.trim() && !mod && !urun) listeGoster(l);   // bu arada yazıldıysa/açıldıysa dokunma
+  } catch (e) { hataYaz(e.message); }
 }
 
 function sekmeDegis(s) {
   sekme = s;
+  document.body.dataset.sekme = s;
   $('t-satis').classList.toggle('secili', s === 'satis');
   $('t-urunler').classList.toggle('secili', s === 'urunler');
   $('t-borc').classList.toggle('secili', s === 'borc');
@@ -213,16 +288,20 @@ function sekmeDegis(s) {
 $('t-satis').onclick = () => sekmeDegis('satis');
 $('t-urunler').onclick = () => sekmeDegis('urunler');
 $('t-borc').onclick = () => sekmeDegis('borc');
+$('fisYazdir').onclick = tek(() => api('POST', '/api/fis/' + sonFisId + '/yazdir'));
 
 // ---- satış raporu penceresi ----
 const tarih = (gun, o) => new Date(gun + 'T00:00:00').toLocaleDateString('tr-TR', o);
 const tutar = k => `<span>${fiyatYaz(k)} TL</span>`;
 const kasa = o => (o.veresiyeKurus ? `<span style="margin-left:16px">Veresiye ${fiyatYaz(o.veresiyeKurus)} TL</span>` : '')
   + (o.tahsilatKurus ? `<span style="margin-left:16px">Borç ödemesi ${fiyatYaz(o.tahsilatKurus)} TL</span>` : '');
+// Hep görünen ekleme: açık ürün/liste kapanır, Vazgeç boş ekrana döner.
+$('yeniUrunAc').onclick = tek(() => { temizle(); yeniOnDeger = { barkod: '', ad: '' }; mod = 'yeni'; ciz(); });
 $('raporDugme').onclick = tek(async () => {
   const aylar = aylaraGrupla(await api('GET', '/api/rapor'));
+  const enCok = Math.max(1, ...aylar.map(a => a.satisKurus));   // ay satırının arka plan çubuğu en iyi aya göre
   $('raporIc').innerHTML = !aylar.length ? '<p class="ad">Henüz satış yok</p>' : aylar.map(a => `
-    <div class="ay"><span><span class="ok">▸ </span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}${kasa(a)}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
+    <div class="ay" style="--oran:${Math.round(100 * Math.max(0, a.satisKurus) / enCok)}%"><span><span class="ok">▸ </span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}${kasa(a)}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
     <div hidden>${a.gunler.map(g => `<div class="gun"><span>${esc(tarih(g.gun, { day: 'numeric', month: 'long' }) + ' ' + tarih(g.gun, { weekday: 'long' }))}${
       g.alissizSatir > 0 ? `<span class="eksik">⚠ ${g.alissizSatir} satırda alış fiyatı yok</span>` : ''}${kasa(g)}</span>${tutar(g.satisKurus)}${tutar(g.karKurus)}</div>`).join('')}</div>`).join('');
   $('raporIc').querySelectorAll('.ay').forEach(d => d.onclick = () => {
@@ -235,6 +314,7 @@ function raporKapat() { $('rapor').hidden = true; odak(); }
 $('raporKapat').onclick = raporKapat;
 // Pencere açıkken Esc yalnız pencereyi kapatsın (arama kutusunu silmesin).
 document.addEventListener('keydown', e => {
+  if ($('onay').open) return;   // onay sorusu açıkken Esc yalnız soruyu kapatsın
   if (e.key === 'Escape' && !$('rapor').hidden) { e.stopPropagation(); raporKapat(); }
   else if (e.key === 'Escape' && kutuAcik()) { e.stopPropagation(); kutuKapat(); odak(); }
 }, true);
@@ -328,7 +408,7 @@ async function enter(q) {
   if (aktif.length > 1) return listeGoster(aktif);
   if (hepsi.length) {
     if (sekme === 'satis') { listeGoster([]); uyari = 'Bu ürün pasif'; return ciz(); }
-    if (confirm('Bu ürün pasif, aktifleştirilsin mi?')) {
+    if (await sor('Bu ürün pasif, aktifleştirilsin mi?')) {
       const u = hepsi[0];
       await api('PUT', '/api/urun/' + u.id, { barkod: u.barkod, ad: u.ad, satisKurus: u.satisKurus, stok: u.stok, pasif: false, alisKurus: u.alisKurus });
       return ac({ ...u, pasif: false });
@@ -356,6 +436,7 @@ async function ac(u, h) {
     if (!h || h.kayitta || kaydediliyor || !sepetler.includes(h.sepet)) throw new Error('Satış kaydediliyor, tekrar okutun');
     if (kutuAcik()) throw new Error('Veresiye açıkken okutulan ürün eklenmedi, tekrar okutun');   // kutu sepeti örter, ürün görünmeden fişe girmesin
     sepeteEkle(h.sepet, t);
+    sonFisId = null;
   } else { urun = t; mod = 'urun'; }
   $('ara').value = '';
   ciz();
@@ -365,28 +446,29 @@ async function ac(u, h) {
 function ciz() {
   // Form açıkken arama kutusu kapalı: yanlışlıkla yazılan/okutulan metin formu silmesin. Çıkış: Esc / Vazgeç.
   $('ara').disabled = mod === 'duzenle' || mod === 'yeni' || kutuAcik() || sekme === 'borc';   // veresiye kutusu açıkken okutma sepete gitmesin
+  $('fisYazdir').hidden = sekme !== 'satis' || sonFisId === null;
   const L = $('liste');
   if (sekme === 'borc') { L.hidden = true; cubukCiz(); return; }   // #alan borç ekranına ait (borcListeCiz / borcDetayCiz)
   L.hidden = !liste.length;
   L.innerHTML = liste.map((u, i) =>
-    `<div data-i="${i}" class="${i === secili ? 'sec' : ''}"><span>${esc(u.ad)}</span><span>${fiyatYaz(u.satisKurus)} &nbsp; stok: ${u.stok}</span></div>`).join('');
+    `<div data-i="${i}" class="${i === secili ? 'sec' : ''}"><span>${esc(u.ad)}</span><span>${fiyatYaz(u.satisKurus)} &nbsp; stok: ${u.stok}${stokRozet(u.stok)}</span></div>`).join('');
   L.querySelectorAll('div').forEach(d => d.onmousedown = ev => { ev.preventDefault(); sec(liste[+d.dataset.i]); });
 
   const A = $('alan');
-  const U = uyari ? `<p id="uyari" class="ad" style="color:#e65100">${esc(uyari)}</p>` : '';
+  const U = uyari ? `<p id="uyari" class="ad" style="color:var(--turuncu)">${esc(uyari)}</p>` : '';
   if (sekme === 'satis') A.innerHTML = U + sepetHtml();
   else if (uyari) A.innerHTML = U;
   else if (mod === 'yok') A.innerHTML = `<div class="satir"><button class="buyuk" id="yeniDugme">Yeni ürün olarak ekle</button></div>`;
   else if (mod === 'urun') A.innerHTML = `
-      <div class="ad">${esc(urun.ad)}</div>
-      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}</span></div>
-      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
+      <div class="ad">${esc(urun.ad)}${urun.pasif ? ' <span class="rozet gri">Pasif</span>' : ''}</div>
+      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}${stokRozet(urun.stok)}</span></div>
+      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni satış fiyatı: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
         Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"> (boş = değişmez)</div>
       <div class="satir"><button class="buyuk" id="stogaEkle">STOĞA EKLE</button></div>
       <div class="satir"><button class="kucuk" id="duzenle">Düzenle</button></div>`;
   else if (mod === 'duzenle') A.innerHTML = `
       <div class="satir">Ad: <input type="text" id="f-ad" style="width:480px" value="${esc(urun.ad)}"></div>
-      <div class="satir">Fiyat: <input type="text" id="f-fiyat" value="${fiyatYaz(urun.satisKurus)}">
+      <div class="satir">Satış fiyatı: <input type="text" id="f-fiyat" value="${fiyatYaz(urun.satisKurus)}">
         Alış fiyatı: <input type="text" id="f-alis" value="${alisYaz(urun.alisKurus)}">
         Stok: <input type="text" id="f-stok" value="${urun.stok}"></div>
       <div class="satir">Barkod: <input type="text" id="f-barkod" value="${esc(urun.barkod)}">
@@ -395,7 +477,7 @@ function ciz() {
   else if (mod === 'yeni') A.innerHTML = `
       <div class="satir">Barkod: <input type="text" id="y-barkod" value="${esc(yeniOnDeger.barkod)}"></div>
       <div class="satir">Ad: <input type="text" id="y-ad" style="width:480px" value="${esc(yeniOnDeger.ad)}"></div>
-      <div class="satir">Fiyat: <input type="text" id="y-fiyat"> Alış fiyatı: <input type="text" id="y-alis"> Adet: <input type="text" id="y-adet" value="0"></div>
+      <div class="satir">Satış fiyatı: <input type="text" id="y-fiyat"> Alış fiyatı: <input type="text" id="y-alis"> Adet: <input type="text" id="y-adet" value="0"></div>
       <div class="satir"><button class="buyuk" id="yeniKaydet">Kaydet</button><button class="kucuk" id="vazgec">Vazgeç</button></div>`;
   else A.innerHTML = '';
   baglan();
@@ -405,6 +487,7 @@ function ciz() {
 function sepetHtml() {
   const s = sepetler[acik];
   return `<table id="sepet"><tr><th>Ürün</th><th>Adet</th><th>Fiyat</th><th>Tutar</th><th></th></tr>
+    ${s.satirlar.length ? '' : '<tr><td colspan="5" class="bos">Barkod okutun veya ürün adını yazın</td></tr>'}
     ${s.satirlar.map((r, i) => `<tr>
       <td>${esc(r.ad)}${r.stok <= 0 ? `<div class="kirmizi">Stokta yok (stok: ${r.stok})</div>` : ''}</td>
       <td><input type="text" id="sa${i}" value="${r.adet}"></td>
@@ -477,7 +560,7 @@ function baglan() {
   });
   b('satisIptal', async () => {
     const s = sepetler[acik];
-    if (s.satirlar.length && !confirm('Bu satış silinsin mi?')) return;
+    if (s.satirlar.length && !await sor('Bu satış silinsin mi?')) return;
     if (sepetler.length === 1) { s.satirlar = []; ciz(); } else sepetKapat(s);
   });
   b('stogaEkle', stogaEkle);
@@ -510,7 +593,7 @@ async function satisBitir(musteriId = null) {
   if (hucreHatasi) throw new Error(hucreHatasi);   // hata yazısı kalsın, kayıt yok
   const s = sepetler[acik];
   kaydediliyor = true;
-  try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })), musteriId }); }
+  try { sonFisId = (await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })), musteriId })).fisId; }
   finally { kaydediliyor = false; }
   sepetKapat(s);   // yalnız başarıda: hata olursa sepet durur
   await sonYenile();
@@ -527,7 +610,7 @@ async function kaydet() {
   if (!/^-?\d+$/.test(st)) throw new Error('Stok geçersiz');
   if (barkod && barkod !== (urun.barkod || '')) {
     const diger = (await api('GET', '/api/barkod?b=' + encodeURIComponent(barkod))).filter(u => u.id !== urun.id);
-    if (diger.length && !confirm(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
+    if (diger.length && !await sor(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
   }
   await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked, alisKurus: alis });
   await ac(urun); await sonYenile();
@@ -582,7 +665,7 @@ async function borcListe(q = '') {
   if (my !== bSayac || sekme !== 'borc' || bMusteri) return;   // eski yanıt
   if (!q) $('bToplam').textContent = 'Toplam alacak: ' + fiyatYaz(l.reduce((t, m) => t + Math.max(m.borcKurus, 0), 0)) + ' TL';
   $('bListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}" class="${m.borcKurus === 0 ? 'soluk' : ''}"><span>${esc(m.ad)}</span><span>${esc(m.telefon)}</span><span>${fiyatYaz(m.borcKurus)} TL</span><span>${
-    m.borcTarihi ? (n => n === 0 ? 'bugün' : n + ' gündür')(gunFarki(m.borcTarihi, new Date())) : ''}</span></div>`).join('') : '<div>Müşteri bulunamadı</div>';
+    m.borcTarihi ? (n => n === 0 ? 'bugün' : n + ' gündür')(gunFarki(m.borcTarihi, new Date())) : ''}</span></div>`).join('') : `<div class="bos">${q ? 'Müşteri bulunamadı' : 'Borçlu müşteri yok'}</div>`;
   $('bListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => borcDetay(l[+d.dataset.i].id)));
 }
 async function borcDetay(id) {
@@ -641,12 +724,12 @@ function borcDetayCiz() {
     await borcDetay(id);
   });
   $('bTablo').querySelectorAll('[data-fis]').forEach(b => b.onclick = tek(async () => {
-    if (!confirm('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')) return;
+    if (!await sor('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')) return;
     await api('POST', '/api/veresiye-iptal/' + b.dataset.fis);
     await borcDetay(m.id);
   }));
   $('bTablo').querySelectorAll('[data-borc]').forEach(b => b.onclick = tek(async () => {
-    if (!confirm('Bu kayıt iptal edilsin mi?')) return;
+    if (!await sor('Bu kayıt iptal edilsin mi?')) return;
     await api('POST', '/api/borc-iptal/' + b.dataset.borc);
     await borcDetay(m.id);
   }));
@@ -668,7 +751,7 @@ async function sonYenile() {
     (s.iptal ? '' : '<button class="kucuk" id="geriAl">Geri al</button>');
   const g = $('geriAl');
   if (g) g.onclick = tek(async () => {
-    if (!confirm('Son işlem geri alınsın mı?')) return;
+    if (!await sor('Son işlem geri alınsın mı?')) return;
     await api('POST', '/api/geri-al/' + s.hareketId);
     if (urun) await ac(urun);
     await sonYenile();
@@ -676,6 +759,7 @@ async function sonYenile() {
 }
 
 sekmeDegis('satis');
+saatYaz(); setInterval(saatYaz, 30000);
 </script>
 </body>
 </html>

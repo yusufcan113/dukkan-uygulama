@@ -30,7 +30,7 @@ public static class Api
             using var r = new StreamReader(s);
             return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
         });
-        app.MapGet("/api/ara", (string? q) => m.AdaGoreAra(q ?? "", 50));
+        app.MapGet("/api/ara", (string? q, int? n) => m.AdaGoreAra(q ?? "", Math.Clamp(n ?? 50, 1, 50)));
         app.MapGet("/api/barkod", (string? b) => m.BarkodlaBul(b ?? ""));
         app.MapGet("/api/urun/{id:long}", (long id) => m.Getir(id));
         app.MapPost("/api/urun", (UrunYeni u) => new { id = m.YeniUrun(u.Barkod, u.Ad, u.SatisKurus, u.AlisKurus) });
@@ -40,6 +40,12 @@ public static class Api
             return Results.NoContent();
         });
         app.MapPost("/api/fis", (FisIstek f) => new { fisId = m.FisKaydet(f.Satirlar, f.MusteriId) });
+        app.MapPost("/api/fis/{fisId:long}/yazdir", (long fisId) =>
+        {
+            var (tarih, kalemler) = m.FisKalemleri(fisId);
+            Fis.Yazdir(Fis.FisMetni(tarih, kalemler));
+            return Results.NoContent();
+        });
         app.MapGet("/api/musteri", (string? q) => m.MusteriAra(q));
         app.MapPost("/api/musteri", (MusteriIstek i) => new { id = m.YeniMusteri(i.Ad, i.Telefon) });
         app.MapPut("/api/musteri/{id:long}", (long id, MusteriIstek i) =>
