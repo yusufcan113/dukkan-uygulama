@@ -87,6 +87,8 @@ her kalem için: kalan >= tutar ise kalan -= tutar; değilse return kalem.tarih
 return null   // borç yok
 ```
 
+**Ek (kullanıcı kararı 2026-12-02): satış raporunda kasa ayrımı.** `GunToplam`'a iki alan eklenir: `long VeresiyeKurus` (o günün iptalsiz `musteri_id`'li satış toplamı, `SatisKurus`'un içindedir) ve `long TahsilatKurus` (o gün alınan iptalsiz ödemeler; satışsız ama ödemeli gün de listede çıkar, `SatisKurus` 0). Arayüzde gün satırında ve ay toplamında, değer 0 değilse "Veresiye X TL" ve "Borç ödemesi Y TL" gösterilir (`aylaraGrupla` bu alanları da toplar, `?test`'teki testi güncellenir). Test `SatisRaporu_veresiye_ve_tahsilat_ayri`: aynı gün 1000 peşin + 500 veresiye satış + 200 ödeme → `SatisKurus 1500, VeresiyeKurus 500, TahsilatKurus 200`; yalnız ödeme olan gün → `SatisKurus 0, TahsilatKurus 200`.
+
 - [ ] **Step 1: Testleri yaz:**
   - `OdemeAl_fazla_sifir_eksi_reddedilir`: borç 2000; `OdemeAl(m,2001)`, `(m,0)`, `(m,-5)` → `MagazaHatasi`; `OdemeAl(m,2000)` sonrası borç 0.
   - `AcilisBorcu_bozuk_ve_ileri_tarih_reddedilir`: `"2026-13-01"`, `"abc"`, yarın → hata; `"2026-01-15"` kabul, detayda `Tarih == "2026-01-15 00:00:00"`.
@@ -111,6 +113,7 @@ return null   // borç yok
 
 - [ ] **Step 1:** `sepetHtml()` düğme satırı: `[SATIŞI İPTAL] [VERESİYE] [SATIŞI BİTİR]` (`id="veresiye"`, `kucuk` sınıfı değil orta boy; BİTİR en büyük kalır). Sepet boşsa VERESİYE de BİTİR gibi davranır (sunucu `"Satış listesi boş"` döner).
 - [ ] **Step 2:** `#rapor` kalıbında `#veresiyeKutu` penceresi: başlık "Veresiye — müşteri seç", arama kutusu (`#vAra`, açılınca odak burada), sonuç listesi (ad · telefon · borç TL), "+ Yeni müşteri" (ad, telefon alanları + Kaydet), Vazgeç. Arama 250 ms beklemeli (`adAra` kalıbı), `/api/musteri?q=`. Satıra tıklama `tek(() => satisBitir(id))` ve başarıda kutu kapanır; hata kutuda yazar, sepet kalır. Yeni müşteri: `POST /api/musteri` sonra aynı `satisBitir(id)`.
+  "+ Yeni müşteri" her zaman görünür; aynı telefon/ad denetimi yapılmaz (kullanıcı kararı: çift kayıt olmayacağı varsayılır). Sonuçlarda borç gösterilir (kullanıcı kararı).
 - [ ] **Step 3:** Kutu açıkken: Esc yalnız kutuyu kapatır (rapor penceresindeki capture dinleyicisi kalıbı); ana `#ara`'ya odak gitmez (`odak()` kutu açıksa `#vAra`'ya odaklar); okutucunun Enter'ı kutu içinde satış kaydetmez.
 - [ ] **Step 4:** `dotnet run` ile elle kontrol: (a) 2 ürünlü sepet → VERESİYE → "ışı" yaz → müşteri seç → sepet kapandı, BORÇ'ta (Görev 4 öncesi `GET /api/musteri/{id}` ile) borç doğru. (b) Kutu açıkken barkod okut/yaz+Enter → sepet değişmedi, satış kaydedilmedi. (c) Müşteriye hızlı çift tıklama → tek fiş. (d) Esc → kutu kapandı, sepet aynı. (e) Normal BİTİR değişmeden çalışıyor. `?test` → `TEST TAMAM`.
 - [ ] **Step 5:** Commit: `feat: satış ekranında veresiye`
