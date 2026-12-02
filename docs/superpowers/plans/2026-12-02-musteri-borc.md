@@ -68,11 +68,12 @@
 **Interfaces:**
 - Consumes: Görev 1'in şeması, `Musteri`, `MusteriOzet`, `Borc(id)`.
 - Produces:
-  - `public record DetaySatiri(string Tarih, string Tur, long? BorcId, string? UrunAd, long? Adet, long TutarKurus, string? Aciklama);` — `Tur`: `"veresiye"` (her satış satırı ayrı, `UrunAd`/`Adet` dolu), `"acilis"`, `"odeme"` (`BorcId` dolu). İptaller listelenmez. Tarih sırasıyla, eşitte id sırasıyla.
+  - `public record DetaySatiri(string Tarih, string Tur, long? BorcId, long? FisId, string? UrunAd, long? Adet, long TutarKurus, string? Aciklama);` — `Tur`: `"veresiye"` (her satış satırı ayrı, `UrunAd`/`Adet` dolu), `"acilis"`, `"odeme"` (`BorcId` dolu); veresiye satırlarında `FisId` dolu. İptaller listelenmez. Tarih sırasıyla, eşitte id sırasıyla.
   - `public record MusteriDetayi(Musteri Musteri, long BorcKurus, string? BorcTarihi, List<DetaySatiri> Satirlar);`
   - `Magaza.AcilisBorcu(long musteriId, long tutarKurus, string? gun, string? aciklama) -> long` — `gun` `yyyy-MM-dd` (InvariantCulture `TryParseExact`), boşsa bugün; bozuksa `"Tarih geçersiz"`, bugünden ileriyse `"İleri tarih girilemez"`; `tarih = gun + " 00:00:00"`. Tutar ≤0 → `"Tutar sıfırdan büyük olmalı"`, >1.000.000.000 kuruş → `"Tutar çok büyük"`.
   - `Magaza.OdemeAl(long musteriId, long tutarKurus) -> long` — tutar ≤0 aynı hata; `tutar > Borc(id)` → `"Borç {fiyat} TL, fazla ödeme alınamaz"` (fiyat `0,00` biçimi). Tarih `Simdi()`.
   - `Magaza.BorcIptal(long borcId)` — yoksa veya zaten iptalse `"Kayıt bulunamadı"`; `iptal_tarih = Simdi()`. Ödeme iptali borcu artırır, açılış iptali azaltır (eksiye düşebilir, engellenmez).
+  - `Magaza.VeresiyeIptal(long fisId)` — kullanıcı kararı 2026-12-02: "son işlem" sınırı olmadan veresiye fişi iptali. Fiş yoksa, veresiye değilse (`musteri_id` NULL) veya zaten iptalse `"Kayıt bulunamadı"`. Tek transaction: fişin her satırının adedi stoka geri eklenir (`GeriAl`'daki satış dalının UPDATE'i), satırlara `iptal_tarih = Simdi()`. Borçtan ve satış raporundan kendiliğinden düşer. API: `POST /api/veresiye-iptal/{fisId:long}` → 204.
   - `Magaza.BorcListesi() -> List<MusteriOzet>` — bütün müşteriler; önce `BorcKurus > 0` olanlar `BorcTarihi` artan (eşitte ad), sonra diğerleri ada göre.
   - `Magaza.MusteriDetay(long id) -> MusteriDetayi`.
   - `MusteriAra` artık `BorcTarihi` de döner.
@@ -95,6 +96,7 @@ return null   // borç yok
   - `BorcTarihi_odeme_en_eski_kalemden_duser`: açılış 1000 `2026-01-01`, açılış 500 `2026-02-01`; borç tarihi `2026-01-01...`; `OdemeAl(1000)` sonrası `2026-02-01...`; `OdemeAl(500)` sonrası null, borç 0.
   - `BorcListesi_en_eski_borc_ustte_borcsuz_altta`: A açılış `2026-03-01`, B açılış `2026-01-01`, C borçsuz → sıra B, A, C.
   - `BorcIptal_odemeyi_geri_alir_ikinci_kez_reddedilir`.
+  - `VeresiyeIptal_eski_fis_stok_ve_borc_geri_gelir`: veresiye fiş (2 ürün), ardından başka bir normal satış; `VeresiyeIptal(fisId)` → stoklar geri geldi, borç 0, normal satış duruyor; ikinci çağrı ve normal fiş id'si → `MagazaHatasi`.
   - `GeriAl_veresiye_borctan_duser`: veresiye fiş, `GeriAl(fisId)` → borç 0, detayda veresiye satırı yok.
   - `MusteriDetay_satirlari_tarih_sirasiyla`: açılış (eski tarih) + veresiye 2 ürünlü fiş + ödeme → 4 satır: acilis, veresiye, veresiye, odeme; veresiye satırlarında `UrunAd` ve `Adet` dolu.
 - [ ] **Step 2:** `dotnet test` → yeni testler FAIL.
@@ -130,7 +132,7 @@ return null   // borç yok
 - [ ] **Step 1:** `?test` bloğuna `gunFarki('2026-11-30 15:00:00', new Date('2026-12-02T09:00:00')) === 2` ve aynı gün `=== 0` testleri; sayfa `?test` → `TEST HATA` (fonksiyon yok).
 - [ ] **Step 2:** Üçüncü sekme düğmesi `BORÇ` (`id="t-borc"`). `sekmeDegis('borc')`: `#ara`, `#son`, `#cubuk`, `#raporSatir` gizli; `sonYenile()` borç sekmesinde istek atmaz; `#alan`'a borç ekranı çizilir. Diğer sekmelere dönünce `#ara`/`#son` geri görünür.
 - [ ] **Step 3:** Liste ekranı: arama kutusu (boşken `/api/borclar`, yazınca `/api/musteri?q=`), "Toplam alacak: X TL" (pozitif borçların toplamı), "+ Yeni müşteri". Satır: `Ad · telefon · X TL · N gündür` (`BorcTarihi` null ise gün yazılmaz; borç 0 satırlar soluk).
-- [ ] **Step 4:** Detay ekranı (satıra tıklayınca): ad, telefon, "Borç: X TL", "Geri" düğmesi; satırlar tablo halinde: tarih (gün.ay.yıl saat:dk), açıklama (veresiye: `UrunAd × Adet`; açılış: "Açılış borcu" + aciklama; ödeme: "Ödeme"), tutar (ödeme eksi işaretli). Açılış/ödeme satırında **İptal** (`confirm('Bu kayıt iptal edilsin mi?')`). Düğmeler: **Ödeme al** (tutar), **Açılış borcu ekle** (tutar, tarih `type="date"` varsayılan bugün, açıklama), **Düzenle** (ad, telefon). Her işlemden sonra detay yeniden yüklenir; hatalar `hataYaz`. Tüm gönderimler `tek()` ile.
+- [ ] **Step 4:** Detay ekranı (satıra tıklayınca): ad, telefon, "Borç: X TL", "Geri" düğmesi; satırlar tablo halinde: tarih (gün.ay.yıl saat:dk), açıklama (veresiye: `UrunAd × Adet`; açılış: "Açılış borcu" + aciklama; ödeme: "Ödeme"), tutar (ödeme eksi işaretli). Veresiye satırları fiş başına gruplanır (tarih başlığı + ürün satırları + fiş toplamı) ve her fişte **İptal** (`confirm('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')`, `POST /api/veresiye-iptal/{fisId}`). Açılış/ödeme satırında **İptal** (`confirm('Bu kayıt iptal edilsin mi?')`). Düğmeler: **Ödeme al** (tutar), **Açılış borcu ekle** (tutar, tarih `type="date"` varsayılan bugün, açıklama), **Düzenle** (ad, telefon). Her işlemden sonra detay yeniden yüklenir; hatalar `hataYaz`. Tüm gönderimler `tek()` ile.
 - [ ] **Step 5:** Elle kontrol (`dotnet run`): açılış borcu eski tarihle → listede "N gündür" doğru; kısmi ödeme → borç düştü, gün değişmedi/ilerledi (FIFO); fazla ödeme → hata yazısı; ödeme iptal → borç geri geldi; liste sırası en eski üstte; SATIŞ'a dönünce okutma normal çalışıyor. `?test` → `TEST TAMAM`.
 - [ ] **Step 6:** Commit: `feat: BORÇ sekmesi`
 
