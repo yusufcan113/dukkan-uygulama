@@ -26,6 +26,14 @@
   .kucuk { font-size: 20px; padding: 8px 18px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
   #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid #ccc; display: flex; gap: 16px; align-items: center; min-height: 44px; }
   #son .iptal { text-decoration: line-through; color: #777; }
+  body { padding-bottom: 100px; }   /* sabit alt çubuğun altında içerik kalmasın */
+  #sepet { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
+  #sepet th, #sepet td { padding: 6px 10px; border-bottom: 1px solid #ddd; text-align: left; }
+  #sepet input[type=text] { width: 110px; }
+  #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
+  #cubuk[hidden] { display: none; }
+  #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  #cubuk button.acik { font-size: 24px; font-weight: bold; padding: 12px 22px; background: #1565c0; color: #fff; border-color: #1565c0; }
 </style>
 </head>
 <body>
@@ -38,6 +46,7 @@
 <div id="liste" hidden></div>
 <div id="alan"></div>
 <div id="son"></div>
+<div id="cubuk"></div>
 
 <script>
 // ---- fiyat ----
@@ -51,10 +60,28 @@ function fiyatYaz(kurus) {
   return kurus < 0 ? '-' + s : s;
 }
 
+// ---- sepet ----
+// Aynı ürün tekrar okutulunca adet artar; elle değiştirilmiş fiyat korunur.
+function sepeteEkle(sepet, urun) {
+  const r = sepet.satirlar.find(r => r.urunId === urun.id);
+  if (r) { r.adet++; r.stok = urun.stok; }
+  else sepet.satirlar.push({ urunId: urun.id, ad: urun.ad, adet: 1, birimKurus: urun.satisKurus, stok: urun.stok });
+  return sepet;
+}
+const sepetToplam = sepet => sepet.satirlar.reduce((t, r) => t + r.adet * r.birimKurus, 0);
+
 if (location.search === '?test') {
   const t = [['180',18000],['180,5',18050],['180,50',18050],['180.50',18050],[' 7 ',700],
              ['abc',null],['',null],['-5',null],['1,234',null]];
   const hata = t.filter(([g,b]) => fiyatOku(g) !== b);
+  const sp = { satirlar: [] }, u1 = { id: 1, ad: 'A', satisKurus: 1000, stok: 5 }, u2 = { id: 2, ad: 'B', satisKurus: 250, stok: 0 };
+  sepeteEkle(sp, u1);
+  if (!(sp.satirlar.length === 1 && sp.satirlar[0].urunId === 1 && sp.satirlar[0].adet === 1 && sp.satirlar[0].birimKurus === 1000)) hata.push('bos sepete ekleme');
+  sp.satirlar[0].birimKurus = 1200; sepeteEkle(sp, u1);
+  if (!(sp.satirlar.length === 1 && sp.satirlar[0].adet === 2)) hata.push('adet 2');
+  if (sp.satirlar[0].birimKurus !== 1200) hata.push('elle fiyat korunur');
+  sepeteEkle(sp, u2);
+  if (sepetToplam(sp) !== 2 * 1200 + 250) hata.push('sepetToplam');
   document.title = hata.length ? 'TEST HATA ' + JSON.stringify(hata) : 'TEST TAMAM';
 }
 
@@ -101,6 +128,8 @@ let urun = null;        // açık ürün
 let mod = null;         // null | 'urun' | 'duzenle' | 'yeni' | 'yok'
 let liste = [], secili = -1, zamanlayici = null, sayac = 0;
 let uyari = '', yeniOnDeger = '';
+// Satış sekmesi: bekleyen müşteri sepetleri; okutma hep açık sepete gider.
+let sepetler = [{ no: 1, satirlar: [] }], acik = 0, sonNo = 1;
 
 function temizle() {
   clearTimeout(zamanlayici); sayac++;
@@ -185,7 +214,9 @@ function sec(u) { dene(async () => { await ac(u); }); }
 
 async function ac(u) {
   const t = await api('GET', '/api/urun/' + u.id);   // güncel stok/fiyat
-  liste = []; secili = -1; uyari = ''; urun = t; mod = 'urun';
+  liste = []; secili = -1; uyari = '';
+  if (sekme === 'satis') sepeteEkle(sepetler[acik], t);
+  else { urun = t; mod = 'urun'; }
   $('ara').value = '';
   ciz();
 }
@@ -201,15 +232,10 @@ function ciz() {
   L.querySelectorAll('div').forEach(d => d.onmousedown = ev => { ev.preventDefault(); sec(liste[+d.dataset.i]); });
 
   const A = $('alan');
-  const stokYok = urun && urun.stok <= 0;
-  if (uyari) A.innerHTML = `<p id="uyari" class="ad" style="color:#e65100">${esc(uyari)}</p>`;
+  const U = uyari ? `<p id="uyari" class="ad" style="color:#e65100">${esc(uyari)}</p>` : '';
+  if (sekme === 'satis') A.innerHTML = U + sepetHtml();
+  else if (uyari) A.innerHTML = U;
   else if (mod === 'yok') A.innerHTML = `<div class="satir"><button class="buyuk" id="yeniDugme">Yeni ürün olarak ekle</button></div>`;
-  else if (mod === 'urun' && sekme === 'satis') A.innerHTML = `
-      <div class="ad">${esc(urun.ad)}</div>
-      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Stok: ${urun.stok}</span></div>
-      ${stokYok ? `<div class="kirmizi">Stokta yok (stok: ${urun.stok}) — satış yine de yapılabilir</div>` : ''}
-      <div class="satir">Adet: <input type="text" id="adet" value="1"> Fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}"></div>
-      <div class="satir"><button class="buyuk" id="satisYap">SATIŞ YAP</button></div>`;
   else if (mod === 'urun') A.innerHTML = `
       <div class="ad">${esc(urun.ad)}</div>
       <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Stok: ${urun.stok}</span></div>
@@ -230,6 +256,50 @@ function ciz() {
       <div class="satir"><button class="buyuk" id="yeniKaydet">Kaydet</button><button class="kucuk" id="vazgec">Vazgeç</button></div>`;
   else A.innerHTML = '';
   baglan();
+  cubukCiz();
+}
+
+function sepetHtml() {
+  const s = sepetler[acik];
+  return `<table id="sepet"><tr><th>Ürün</th><th>Adet</th><th>Fiyat</th><th>Tutar</th><th></th></tr>
+    ${s.satirlar.map((r, i) => `<tr>
+      <td>${esc(r.ad)}${r.stok <= 0 ? `<div class="kirmizi">Stokta yok (stok: ${r.stok})</div>` : ''}</td>
+      <td><input type="text" id="sa${i}" value="${r.adet}"></td>
+      <td><input type="text" id="sf${i}" value="${fiyatYaz(r.birimKurus)}"></td>
+      <td id="st${i}">${fiyatYaz(r.adet * r.birimKurus)}</td>
+      <td><button class="kucuk" data-sil="${i}">x</button></td></tr>`).join('')}</table>
+    <div class="satir" style="justify-content:flex-end"><span class="fiyat">TOPLAM <span id="toplam">${fiyatYaz(sepetToplam(s))}</span> TL</span></div>
+    <div class="satir" style="justify-content:space-between"><button class="kucuk" id="satisIptal">SATIŞI İPTAL</button><button class="buyuk" id="satisBitir">SATIŞI BİTİR</button></div>`;
+}
+
+function cubukCiz() {
+  const C = $('cubuk');
+  C.hidden = sekme !== 'satis';
+  C.innerHTML = sepetler.map((s, i) =>
+    `<button data-i="${i}" class="${i === acik ? 'acik' : ''}">Müşteri ${s.no} · ${s.satirlar.length} ürün · ${fiyatYaz(sepetToplam(s))} TL</button>`).join('') +
+    '<button id="yeniSatis">+ Yeni satış</button>';
+  C.querySelectorAll('[data-i]').forEach(d => d.onclick = () => { acik = +d.dataset.i; hataYaz(''); ciz(); odak(); });
+  $('yeniSatis').onclick = () => { sepetler.push({ no: ++sonNo, satirlar: [] }); acik = sepetler.length - 1; hataYaz(''); ciz(); odak(); };
+}
+
+// Adet/fiyat hücresi: geçerliyse satıra yazılır, değilse eski değer geri konur. Tüm tabloyu yeniden çizmez (sonraki tıklanan kutu kaybolmasın).
+function satirDegis(x) {
+  const s = sepetler[acik], i = +x.id.slice(2), r = s.satirlar[i], adetMi = x.id[1] === 'a';
+  hataYaz('');
+  try { if (adetMi) r.adet = adetOku(x.id); else r.birimKurus = fOku(x.id); }
+  catch (e) { hataYaz(e.message); }
+  x.value = adetMi ? r.adet : fiyatYaz(r.birimKurus);
+  $('st' + i).textContent = fiyatYaz(r.adet * r.birimKurus);
+  $('toplam').textContent = fiyatYaz(sepetToplam(s));
+  cubukCiz();
+}
+
+// Sepeti kapatır; başka bekleyen varsa en sonuncusu açılır, yoksa yeni boş müşteri.
+function sepetKapat(s) {
+  sepetler.splice(sepetler.indexOf(s), 1);
+  if (!sepetler.length) sepetler.push({ no: ++sonNo, satirlar: [] });
+  acik = sepetler.length - 1;
+  ciz();
 }
 
 // Okuyucunun Enter'ı alan içinde hiçbir şeyi tetiklemesin.
@@ -244,7 +314,16 @@ function baglan() {
     yeniOnDeger = /^\d+$/.test(q) ? { barkod: q, ad: '' } : { barkod: '', ad: q };
     mod = 'yeni'; $('ara').value = ''; ciz();
   });
-  b('satisYap', satisYap);
+  $('alan').querySelectorAll('#sepet input').forEach(x => x.onchange = () => satirDegis(x));
+  $('alan').querySelectorAll('[data-sil]').forEach(d => d.onclick = () => {
+    sepetler[acik].satirlar.splice(+d.dataset.sil, 1); hataYaz(''); ciz(); odak();
+  });
+  b('satisBitir', satisBitir);
+  b('satisIptal', async () => {
+    const s = sepetler[acik];
+    if (s.satirlar.length && !confirm('Bu satış silinsin mi?')) return;
+    if (sepetler.length === 1) { s.satirlar = []; ciz(); } else sepetKapat(s);
+  });
   b('stogaEkle', stogaEkle);
   b('duzenle', async () => { mod = 'duzenle'; ciz(); });
   b('vazgec', async () => vazgec());
@@ -268,10 +347,11 @@ function fOku(id) {
 }
 
 // ---- işlemler ----
-async function satisYap() {
-  const adet = adetOku('adet'), kurus = fOku('fiyat');
-  await api('POST', '/api/satis', { urunId: urun.id, adet, birimKurus: kurus });
-  temizle(); await sonYenile();
+async function satisBitir() {
+  const s = sepetler[acik];
+  await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })) });
+  sepetKapat(s);   // yalnız başarıda: hata olursa sepet durur
+  await sonYenile();
 }
 async function stogaEkle() {
   const adet = adetOku('adet'), kurus = fOku('fiyat');
@@ -303,10 +383,12 @@ async function sonYenile() {
   const E = $('son');
   if (!s) { E.innerHTML = ''; return; }
   let m;
-  if (s.tur === 'satis') m = `${s.urunAd} x${s.adet}  ${fiyatYaz(s.birimKurus)}`;
+  const fisMi = s.tur === 'satis' && s.fisSatir > 1;
+  if (fisMi) m =`Son satış: ${s.fisSatir} ürün · ${fiyatYaz(s.fisToplamKurus)} TL`;
+  else if (s.tur === 'satis') m =`${s.urunAd} x${s.adet}  ${fiyatYaz(s.birimKurus)}`;
   else if (s.tur === 'giris') m = `${s.urunAd} +${s.adet}`;
   else m = `${s.urunAd} stok ${s.eskiStok} → ${s.yeniStok}`;
-  E.innerHTML = `<span>Son: </span><span class="${s.iptal ? 'iptal' : ''}">${esc(m)}</span>` +
+  E.innerHTML = `<span>${fisMi ? '' : 'Son: '}</span><span class="${s.iptal ? 'iptal' : ''}">${esc(m)}</span>` +
     (s.iptal ? '' : '<button class="kucuk" id="geriAl">Geri al</button>');
   const g = $('geriAl');
   if (g) g.onclick = tek(async () => {
