@@ -2,6 +2,7 @@ name: test
 
 on:
   push:
+    branches: [main]   # dal gönderimleri PR üzerinden test edilir, iki kez çalışmasın
   pull_request:
 
 jobs:

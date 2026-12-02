@@ -277,11 +277,7 @@ public class Magaza(SqliteConnection c)
                 adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8); alisDegisti = !r.IsDBNull(9); anahtar = r.GetInt64(10);
             }
             if (tur == "satis")
-                // Fişin bütün satırları (fis_id'siz eski satışta yalnız kendisi) geri alınır.
-                Calistir(tx, """
-                    UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
-                    WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
-                    """, ("@k", anahtar));
+                FisStokIade(tx, anahtar);
             else
                 Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", tur == "giris" ? -adet : -(yeniStok - eskiStok)), ("@u", urunId));
             if (tur == "giris" && eskiFiyat.HasValue)
@@ -293,6 +289,18 @@ public class Magaza(SqliteConnection c)
             tx.Commit();
         }
     }
+
+    // Kilit altında: yedek sırasında satış yazılmasın.
+    public string? Yedekle(string klasor)
+    {
+        lock (_kilit) return Yedek.Al(c, klasor, DateTime.Now);
+    }
+
+    // Fişin bütün satırları (fis_id'siz eski satışta yalnız kendisi): her ürün kendi adedi kadar stoka döner.
+    void FisStokIade(SqliteTransaction tx, long anahtar) => Calistir(tx, """
+        UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
+        WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
+        """, ("@k", anahtar));
 
     public List<GunToplam> SatisRaporu()
     {
@@ -517,11 +525,7 @@ public class Magaza(SqliteConnection c)
                 cmd.Parameters.AddWithValue("@k", fisId);
                 if ((long)cmd.ExecuteScalar()! == 0) throw new MagazaHatasi("Kayıt bulunamadı");
             }
-            // GeriAl'ın satış dalıyla aynı: fişin her ürünü kendi adedi kadar stoka döner.
-            Calistir(tx, """
-                UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
-                WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
-                """, ("@k", fisId));
+            FisStokIade(tx, fisId);
             Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE tur='satis' AND COALESCE(fis_id, id)=@k", ("@t", Simdi()), ("@k", fisId));
             tx.Commit();
         }

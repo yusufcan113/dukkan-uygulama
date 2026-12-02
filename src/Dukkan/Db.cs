@@ -78,5 +78,8 @@ public static class Db
             cmd.CommandText = $"ALTER TABLE hareket ADD COLUMN {sutun} INTEGER NULL";
             cmd.ExecuteNonQuery();
         }
+        // Borç listesi müşteri başına hareketi tarar; indexsiz bir yıllık veride ~2 sn kasa kilitlenir.
+        cmd.CommandText = "CREATE INDEX IF NOT EXISTS ix_hareket_musteri ON hareket(musteri_id)";
+        cmd.ExecuteNonQuery();
     }
 }

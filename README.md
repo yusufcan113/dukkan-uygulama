@@ -5,7 +5,7 @@ Stok ve satış programı. Tek dosya: `Dukkan.exe`. Veriler exe'nin yanındaki `
 ## Önemli: `dukkan.db`
 
 - `dukkan.db` tüm satışların asıl kaydıdır.
-- Program her açılışta, o gün henüz alınmadıysa, exe'nin yanındaki `yedek\` klasörüne bir kopya alır (`dukkan-yyyy-MM-dd.db`, günde 1 kopya). Son 10 kopya kalır, daha eskiler silinir.
+- Program açılışta ve açık kaldığı sürece saatte bir, o gün henüz alınmadıysa, exe'nin yanındaki `yedek\` klasörüne bir kopya alır (`dukkan-yyyy-MM-dd.db`, günde 1 kopya). Son 10 kopya kalır, daha eskiler silinir.
 - Yedek alınamazsa program "Yedek alınamadı" der ama açılmaya devam eder.
 - **Yedekten geri yükleme:** Programı kapatın. Mevcut `dukkan.db` dosyasını ayrı bir yere kopyalayın (silmeyin). İstediğiniz yedek kopyayı `yedek\` klasöründen alıp exe'nin yanına `dukkan.db` adıyla koyun. Programı açın.
 - Exe'nin bulunduğu klasörü **asla silmeyin, boşaltmayın**.
@@ -37,7 +37,7 @@ Aktarım **geliştirme bilgisayarında** çalışır (LocalDB ve `sqlcmd` orada 
 
 1. Eski programı kapatın.
 2. Güncel `.mdf` ve `.ldf` dosyalarını geliştirme bilgisayarındaki `eski-veri\` klasörüne kopyalayın. Dosya kullanımda derse eski SQL Server hizmetini durdurun (Hizmetler > SQL Server), kopyalayın, sonra yeniden başlatın.
-3. Dükkan bilgisayarında programı kapatın. Exe'nin yanındaki deneme `dukkan.db` dosyasını ve varsa `dukkan.db-journal` dosyasını silin. Bu adım deneme satışlarını kasıtlı olarak siler.
+3. Dükkan bilgisayarında programı kapatın. Exe'nin yanındaki deneme `dukkan.db` dosyasını ve varsa `dukkan.db-journal` dosyasını silin. Bu adım deneme satışlarını **ve o dosyaya girilmiş müşteri/borç kayıtlarını** kasıtlı olarak siler. Defterdeki açılış borçlarını bu yüzden geçiş gününden **sonra** girin.
 4. Geliştirme bilgisayarında aktarımı çalıştırın (yukarıdaki komut).
 5. Oluşan `dukkan.db` dosyasını dükkan bilgisayarında `Dukkan.exe`'nin yanına kopyalayın.
 6. Programı açın. Rapordaki ürünleri Ürünler sekmesinde bulup **Düzenle** ile düzeltin.
