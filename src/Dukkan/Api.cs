@@ -40,6 +40,12 @@ public static class Api
             return Results.NoContent();
         });
         app.MapPost("/api/fis", (FisIstek f) => new { fisId = m.FisKaydet(f.Satirlar, f.MusteriId) });
+        app.MapPost("/api/fis/{fisId:long}/yazdir", (long fisId) =>
+        {
+            var (tarih, kalemler) = m.FisKalemleri(fisId);
+            Fis.Yazdir(Fis.FisMetni(tarih, kalemler));
+            return Results.NoContent();
+        });
         app.MapGet("/api/musteri", (string? q) => m.MusteriAra(q));
         app.MapPost("/api/musteri", (MusteriIstek i) => new { id = m.YeniMusteri(i.Ad, i.Telefon) });
         app.MapPut("/api/musteri/{id:long}", (long id, MusteriIstek i) =>

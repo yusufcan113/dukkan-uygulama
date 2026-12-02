@@ -9,6 +9,8 @@ public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, lo
 
 public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
+public record FisKalemi(string Ad, long Adet, long BirimKurus);
+
 public record Musteri(long Id, string Ad, string? Telefon);
 
 public record MusteriOzet(long Id, string Ad, string? Telefon, long BorcKurus, string? BorcTarihi);
@@ -169,6 +171,28 @@ public class Magaza(SqliteConnection c)
             }
             tx.Commit();
             return fisId!.Value;
+        }
+    }
+
+    public (string Tarih, List<FisKalemi> Kalemler) FisKalemleri(long fisId)
+    {
+        lock (_kilit)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                SELECT h.tarih, u.ad, h.adet, h.birim_kurus FROM hareket h JOIN urun u ON u.id = h.urun_id
+                WHERE h.fis_id=@f AND h.iptal_tarih IS NULL ORDER BY h.id
+                """;
+            cmd.Parameters.AddWithValue("@f", fisId);
+            using var r = cmd.ExecuteReader();
+            string? tarih = null;
+            var kalemler = new List<FisKalemi>();
+            while (r.Read())
+            {
+                tarih = r.GetString(0);
+                kalemler.Add(new(r.GetString(1), r.GetInt64(2), r.GetInt64(3)));
+            }
+            return tarih is null ? throw new MagazaHatasi("Fiş bulunamadı") : (tarih, kalemler);
         }
     }
 

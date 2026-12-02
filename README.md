@@ -12,6 +12,15 @@ Stok ve satış programı. Tek dosya: `Dukkan.exe`. Veriler exe'nin yanındaki `
 - Exe'nin klasörü yazılabilir olmalı (ör. `C:\Dukkan`). `Program Files` altına **koymayın**: program `dukkan.db` dosyasını ve `Dukkan.exe.WebView2\` klasörünü oraya yazar.
 - Program aynı anda iki kez açılmaz ("Dükkan zaten açık.").
 
+## Fiş yazıcısı
+
+Satış bitince çıkan FİŞ YAZDIR düğmesi bilgi fişini Windows'un varsayılan yazıcısına basar.
+
+1. Rongta sürücüsünü kurun.
+2. Windows Ayarlar > Yazıcılar bölümünden Rongta'yı **varsayılan yazıcı** yapın.
+3. Sürücü ayarlarında kâğıdı 80 mm, kesmeyi "belge sonunda" seçin.
+4. Kâğıt boyutu yanlışsa fiş kısa ya da kesik çıkar.
+
 ## Derleme (geliştirme bilgisayarı)
 
 ```powershell

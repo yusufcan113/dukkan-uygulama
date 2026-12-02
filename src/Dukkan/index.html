@@ -69,6 +69,7 @@
   <div class="satir"><b>+ Yeni müşteri</b> Ad: <input type="text" id="vAd" style="width:320px"> Telefon: <input type="text" id="vTel" style="width:220px"><button class="buyuk" id="vKaydet">Kaydet</button></div>
 </div>
 <div id="hata"></div>
+<button class="orta" id="fisYazdir" hidden>FİŞ YAZDIR</button>
 <div id="liste" hidden></div>
 <div id="alan"></div>
 <div id="son"></div>
@@ -190,6 +191,7 @@ let liste = [], secili = -1, zamanlayici = null, sayac = 0;
 let uyari = '', yeniOnDeger = '';
 // Satış sekmesi: bekleyen müşteri sepetleri; okutma hep açık sepete gider.
 let sepetler = [{ no: 1, satirlar: [] }], acik = 0, sonNo = 1, kaydediliyor = false;
+let sonFisId = null;   // FİŞ YAZDIR: son bitirilen satış; yeni sepete ürün eklenince düşer
 
 function temizle() {
   clearTimeout(zamanlayici); sayac++;
@@ -213,6 +215,7 @@ function sekmeDegis(s) {
 $('t-satis').onclick = () => sekmeDegis('satis');
 $('t-urunler').onclick = () => sekmeDegis('urunler');
 $('t-borc').onclick = () => sekmeDegis('borc');
+$('fisYazdir').onclick = tek(() => api('POST', '/api/fis/' + sonFisId + '/yazdir'));
 
 // ---- satış raporu penceresi ----
 const tarih = (gun, o) => new Date(gun + 'T00:00:00').toLocaleDateString('tr-TR', o);
@@ -356,6 +359,7 @@ async function ac(u, h) {
     if (!h || h.kayitta || kaydediliyor || !sepetler.includes(h.sepet)) throw new Error('Satış kaydediliyor, tekrar okutun');
     if (kutuAcik()) throw new Error('Veresiye açıkken okutulan ürün eklenmedi, tekrar okutun');   // kutu sepeti örter, ürün görünmeden fişe girmesin
     sepeteEkle(h.sepet, t);
+    sonFisId = null;
   } else { urun = t; mod = 'urun'; }
   $('ara').value = '';
   ciz();
@@ -365,6 +369,7 @@ async function ac(u, h) {
 function ciz() {
   // Form açıkken arama kutusu kapalı: yanlışlıkla yazılan/okutulan metin formu silmesin. Çıkış: Esc / Vazgeç.
   $('ara').disabled = mod === 'duzenle' || mod === 'yeni' || kutuAcik() || sekme === 'borc';   // veresiye kutusu açıkken okutma sepete gitmesin
+  $('fisYazdir').hidden = sekme !== 'satis' || sonFisId === null;
   const L = $('liste');
   if (sekme === 'borc') { L.hidden = true; cubukCiz(); return; }   // #alan borç ekranına ait (borcListeCiz / borcDetayCiz)
   L.hidden = !liste.length;
@@ -510,7 +515,7 @@ async function satisBitir(musteriId = null) {
   if (hucreHatasi) throw new Error(hucreHatasi);   // hata yazısı kalsın, kayıt yok
   const s = sepetler[acik];
   kaydediliyor = true;
-  try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })), musteriId }); }
+  try { sonFisId = (await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })), musteriId })).fisId; }
   finally { kaydediliyor = false; }
   sepetKapat(s);   // yalnız başarıda: hata olursa sepet durur
   await sonYenile();
