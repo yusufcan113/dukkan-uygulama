@@ -36,7 +36,12 @@
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
   #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
-  #raporSatir[hidden], #rapor[hidden], #veresiyeKutu[hidden] { display: none; }
+  #raporSatir[hidden], #rapor[hidden], #veresiyeKutu[hidden], #son[hidden], #bYeni[hidden] { display: none; }
+  #bListe div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #ddd; background: #fff; }
+  #bListe .soluk { color: #999; }
+  #bTablo { width: 100%; border-collapse: collapse; background: #fff; margin-top: 10px; }
+  #bTablo td { padding: 6px 10px; border-bottom: 1px solid #ddd; }
+  #bTablo .fisBas td { background: #f0f4fa; }
   #rapor, #veresiyeKutu { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
   #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #ddd; }
   #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
@@ -49,6 +54,7 @@
 <div id="sekmeler">
   <button id="t-satis" class="secili">SATIŞ</button>
   <button id="t-urunler">ÜRÜNLER</button>
+  <button id="t-borc">BORÇ</button>
 </div>
 <input id="ara" type="text" autocomplete="off" placeholder="Barkod okut veya ürün adı yaz...">
 <div id="raporSatir" class="satir" hidden><button class="kucuk" id="raporDugme">Satış raporu</button></div>
@@ -102,6 +108,13 @@ function aylaraGrupla(gunler) {
   return aylar;
 }
 
+// ---- borç ----
+// tarih: 'yyyy-MM-dd HH:mm:ss' (yerel). Saat değil takvim günü farkı; yaz saati 23/25 saatlik günü Math.round düzeltir.
+function gunFarki(tarih, bugun) {
+  const [y, a, g] = tarih.slice(0, 10).split('-').map(Number);
+  return Math.round((new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate()) - new Date(y, a - 1, g)) / 86400000);
+}
+
 if (location.search === '?test') {
   const t = [['180',18000],['180,5',18050],['180,50',18050],['180.50',18050],[' 7 ',700],
              ['abc',null],['',null],['-5',null],['1,234',null]];
@@ -121,6 +134,8 @@ if (location.search === '?test') {
   if (!(ay.length === 2 && ay[0].ay === '2026-12' && ay[0].satisKurus === 1000 && ay[0].karKurus === 300 && ay[0].gunler.length === 2
         && ay[0].veresiyeKurus === 400 && ay[0].tahsilatKurus === 200 && ay[1].veresiyeKurus === 0 && ay[1].tahsilatKurus === 0
         && ay[1].ay === '2026-11' && ay[1].satisKurus === 200 && ay[1].karKurus === 50 && ay[1].gunler.length === 1)) hata.push('aylaraGrupla');
+  if (gunFarki('2026-11-30 15:00:00', new Date('2026-12-02T09:00:00')) !== 2) hata.push('gunFarki 2');
+  if (gunFarki('2026-12-02 23:59:00', new Date('2026-12-02T00:01:00')) !== 0) hata.push('gunFarki ayni gun');
   document.title = hata.length ? 'TEST HATA ' + JSON.stringify(hata) : 'TEST TAMAM';
 }
 
@@ -131,6 +146,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 function odak() {
   if (kutuAcik()) { $('vAra').focus(); return $('vAra').select(); }   // okutma kutunun arama alanına düşsün, sepete değil
   if (!$('rapor').hidden) return $('raporKapat').focus();   // rapor açıkken okutma görünmeyen arama kutusuna gitmesin
+  if (sekme === 'borc') { const b = $('bAra'); if (b) { b.focus(); b.select(); } return; }   // detayda arama kutusu yok: odak yerinde kalır
   const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
   f.focus(); f.select();
 }
@@ -184,12 +200,17 @@ function sekmeDegis(s) {
   sekme = s;
   $('t-satis').classList.toggle('secili', s === 'satis');
   $('t-urunler').classList.toggle('secili', s === 'urunler');
+  $('t-borc').classList.toggle('secili', s === 'borc');
   $('raporSatir').hidden = s !== 'urunler';   // müşteri görmesin: rapor yalnız Ürünler'de
+  $('ara').hidden = $('son').hidden = s === 'borc';   // borçta okutma ürüne/satışa gitmez (ciz #ara'yı da kapatır)
   $('veresiyeKutu').hidden = true;
-  hataYaz(''); temizle(); sonYenile(); odak();
+  bSayac++; bMusteri = null; bForm = null;   // borçtan gelen eski yanıtlar düşer
+  hataYaz(''); temizle(); sonYenile();
+  if (s === 'borc') { borcListeCiz(); odak(); dene(() => borcListe()); } else odak();
 }
 $('t-satis').onclick = () => sekmeDegis('satis');
 $('t-urunler').onclick = () => sekmeDegis('urunler');
+$('t-borc').onclick = () => sekmeDegis('borc');
 
 // ---- satış raporu penceresi ----
 const tarih = (gun, o) => new Date(gun + 'T00:00:00').toLocaleDateString('tr-TR', o);
@@ -338,8 +359,9 @@ async function ac(u, h) {
 // ---- çizim ----
 function ciz() {
   // Form açıkken arama kutusu kapalı: yanlışlıkla yazılan/okutulan metin formu silmesin. Çıkış: Esc / Vazgeç.
-  $('ara').disabled = mod === 'duzenle' || mod === 'yeni' || kutuAcik();   // veresiye kutusu açıkken okutma sepete gitmesin
+  $('ara').disabled = mod === 'duzenle' || mod === 'yeni' || kutuAcik() || sekme === 'borc';   // veresiye kutusu açıkken okutma sepete gitmesin
   const L = $('liste');
+  if (sekme === 'borc') { L.hidden = true; cubukCiz(); return; }   // #alan borç ekranına ait (borcListeCiz / borcDetayCiz)
   L.hidden = !liste.length;
   L.innerHTML = liste.map((u, i) =>
     `<div data-i="${i}" class="${i === secili ? 'sec' : ''}"><span>${esc(u.ad)}</span><span>${fiyatYaz(u.satisKurus)} &nbsp; stok: ${u.stok}</span></div>`).join('');
@@ -513,8 +535,114 @@ async function yeniKaydet() {
   await ac({ id }); await sonYenile();
 }
 
+// ---- BORÇ sekmesi ----
+let bMusteri = null, bVeri = null, bForm = null, bZaman = null, bSayac = 0;   // bForm: null | 'odeme' | 'acilis' | 'duzenle'
+const tYaz = t => `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)} ${t.slice(11, 16)}`;
+function tutarOku(id) {
+  const k = fiyatOku($(id).value);
+  if (k === null || k <= 0) throw new Error('Tutar geçersiz');
+  return k;
+}
+// Okuyucunun Enter'ı borç ekranında hiçbir şeyi tetiklemesin (odaklı düğme dahil).
+$('alan').addEventListener('keydown', e => { if (sekme === 'borc' && e.key === 'Enter') e.preventDefault(); });
+
+function borcListeCiz() {
+  clearTimeout(bZaman);   // eski arama zamanlayıcısı yeni listeyi ezmesin
+  $('alan').innerHTML = `
+    <input id="bAra" type="text" autocomplete="off" placeholder="Müşteri adı veya telefon..." style="width:100%;font-size:26px">
+    <div class="satir" style="justify-content:space-between"><span class="fiyat" id="bToplam"></span><button class="orta" id="bYeniAc">+ Yeni müşteri</button></div>
+    <div class="satir" id="bYeni" hidden>Ad: <input type="text" id="bYAd" style="width:320px"> Telefon: <input type="text" id="bYTel" style="width:220px"><button class="buyuk" id="bYKaydet">Kaydet</button></div>
+    <div id="bListe"></div>`;
+  $('bAra').addEventListener('input', () => {
+    clearTimeout(bZaman);
+    const q = $('bAra').value.trim();
+    bZaman = setTimeout(() => { hataYaz(''); borcListe(q).catch(e => hataYaz(e.message)); }, 250);
+  });
+  $('bYeniAc').onclick = () => { $('bYeni').hidden = false; $('bYAd').focus(); };
+  $('bYKaydet').onclick = tek(async () => {
+    const { id } = await api('POST', '/api/musteri', { ad: $('bYAd').value.trim(), telefon: $('bYTel').value.trim() || null });
+    await borcDetay(id);
+  });
+}
+// q boşken borç listesi (en eski borç üstte) ve toplam alacak; doluysa müşteri araması.
+async function borcListe(q = '') {
+  const my = ++bSayac;
+  const l = await api('GET', q ? '/api/musteri?q=' + encodeURIComponent(q) : '/api/borclar');
+  if (my !== bSayac || sekme !== 'borc' || bMusteri) return;   // eski yanıt
+  if (!q) $('bToplam').textContent = 'Toplam alacak: ' + fiyatYaz(l.reduce((t, m) => t + Math.max(m.borcKurus, 0), 0)) + ' TL';
+  $('bListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}" class="${m.borcKurus === 0 ? 'soluk' : ''}">${esc(m.ad)}${m.telefon ? ' · ' + esc(m.telefon) : ''} · ${fiyatYaz(m.borcKurus)} TL${
+    m.borcTarihi ? ' · ' + gunFarki(m.borcTarihi, new Date()) + ' gündür' : ''}</div>`).join('') : '<div>Müşteri bulunamadı</div>';
+  $('bListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => borcDetay(l[+d.dataset.i].id)));
+}
+async function borcDetay(id) {
+  const my = ++bSayac;
+  const d = await api('GET', '/api/musteri/' + id);
+  if (my !== bSayac || sekme !== 'borc') return;
+  bMusteri = id; bVeri = d; bForm = null;
+  borcDetayCiz();
+}
+function borcSatirlar(S) {
+  let h = '';
+  for (let i = 0; i < S.length;) {
+    const s = S[i];
+    if (s.tur === 'veresiye') {   // fiş başına grup: başlık + ürün satırları + fiş toplamı
+      let ic = '', top = 0;
+      for (; i < S.length && S[i].tur === 'veresiye' && S[i].fisId === s.fisId; i++) {
+        ic += `<tr><td></td><td>${esc(S[i].urunAd)} × ${S[i].adet}</td><td>${fiyatYaz(S[i].tutarKurus)} TL</td><td></td></tr>`;
+        top += S[i].tutarKurus;
+      }
+      h += `<tr class="fisBas"><td>${tYaz(s.tarih)}</td><td><b>Veresiye satış</b></td><td></td><td><button class="kucuk" data-fis="${s.fisId}">İptal</button></td></tr>${ic}
+        <tr><td></td><td><b>Fiş toplamı</b></td><td><b>${fiyatYaz(top)} TL</b></td><td></td></tr>`;
+    } else {
+      const odeme = s.tur === 'odeme';
+      h += `<tr><td>${tYaz(s.tarih)}</td><td>${odeme ? 'Ödeme' : 'Açılış borcu' + (s.aciklama ? ' · ' + esc(s.aciklama) : '')}</td>
+        <td>${fiyatYaz(odeme ? -Math.abs(s.tutarKurus) : s.tutarKurus)} TL</td><td><button class="kucuk" data-borc="${s.borcId}">İptal</button></td></tr>`;
+      i++;
+    }
+  }
+  return h;
+}
+function borcDetayCiz() {
+  const d = bVeri, m = d.musteri;
+  const form = bForm === 'odeme' ? `Tutar: <input type="text" id="bTutar">`
+    : bForm === 'acilis' ? `Tutar: <input type="text" id="bTutar"> Tarih: <input type="date" id="bGun" value="${new Date().toLocaleDateString('sv-SE')}" style="font:inherit">
+        Açıklama: <input type="text" id="bAciklama" style="width:320px">`
+    : bForm === 'duzenle' ? `Ad: <input type="text" id="bAd" style="width:320px" value="${esc(m.ad)}"> Telefon: <input type="text" id="bTel" style="width:220px" value="${esc(m.telefon)}">`
+    : '';
+  $('alan').innerHTML = `
+    <div class="satir"><button class="kucuk" id="bGeri">Geri</button><span class="ad" style="margin:0">${esc(m.ad)}</span><span>${esc(m.telefon)}</span></div>
+    <div class="satir"><span class="fiyat">Borç: ${fiyatYaz(d.borcKurus)} TL</span></div>
+    <div class="satir"><button class="orta" id="bOdemeAc">Ödeme al</button><button class="orta" id="bAcilisAc">Açılış borcu ekle</button><button class="kucuk" id="bDuzenleAc">Düzenle</button></div>
+    ${form ? `<div class="satir">${form}<button class="buyuk" id="bGonder">Kaydet</button><button class="kucuk" id="bVazgec">Vazgeç</button></div>` : ''}
+    <table id="bTablo">${borcSatirlar(d.satirlar)}</table>`;
+  $('bGeri').onclick = () => { bMusteri = null; bForm = null; borcListeCiz(); odak(); dene(() => borcListe()); };
+  for (const [id, f] of [['bOdemeAc', 'odeme'], ['bAcilisAc', 'acilis'], ['bDuzenleAc', 'duzenle']])
+    $(id).onclick = () => { bForm = f; hataYaz(''); borcDetayCiz(); };
+  const ilk = $('bTutar') || $('bAd');
+  if (ilk) ilk.focus();
+  if ($('bVazgec')) $('bVazgec').onclick = () => { bForm = null; hataYaz(''); borcDetayCiz(); };
+  if ($('bGonder')) $('bGonder').onclick = tek(async () => {
+    const id = m.id;
+    if (bForm === 'odeme') await api('POST', `/api/musteri/${id}/odeme`, { tutarKurus: tutarOku('bTutar') });
+    else if (bForm === 'acilis') await api('POST', `/api/musteri/${id}/acilis`, { tutarKurus: tutarOku('bTutar'), gun: $('bGun').value, aciklama: $('bAciklama').value.trim() || null });
+    else await api('PUT', '/api/musteri/' + id, { ad: $('bAd').value.trim(), telefon: $('bTel').value.trim() || null });
+    await borcDetay(id);
+  });
+  $('bTablo').querySelectorAll('[data-fis]').forEach(b => b.onclick = tek(async () => {
+    if (!confirm('Bu veresiye satış iptal edilsin mi? Stok geri eklenir.')) return;
+    await api('POST', '/api/veresiye-iptal/' + b.dataset.fis);
+    await borcDetay(m.id);
+  }));
+  $('bTablo').querySelectorAll('[data-borc]').forEach(b => b.onclick = tek(async () => {
+    if (!confirm('Bu kayıt iptal edilsin mi?')) return;
+    await api('POST', '/api/borc-iptal/' + b.dataset.borc);
+    await borcDetay(m.id);
+  }));
+}
+
 // ---- son işlem ----
 async function sonYenile() {
+  if (sekme === 'borc') return;
   const s = await api('GET', '/api/son?sekme=' + sekme).catch(() => null);
   const E = $('son');
   if (!s) { E.innerHTML = ''; return; }
