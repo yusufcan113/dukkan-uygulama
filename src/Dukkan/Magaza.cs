@@ -5,7 +5,9 @@ namespace Dukkan;
 
 public record Urun(long Id, string? Barkod, string Ad, long SatisKurus, long? AlisKurus, long Stok, bool Pasif);
 
-public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, long? BirimKurus, long? EskiStok, long? YeniStok, string Tarih, bool Iptal);
+public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, long? BirimKurus, long? EskiStok, long? YeniStok, string Tarih, bool Iptal, long? FisSatir, long? FisToplamKurus);
+
+public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
 public class MagazaHatasi(string mesaj) : Exception(mesaj);
 
@@ -123,21 +125,45 @@ public class Magaza(SqliteConnection c)
         }
     }
 
-    public long SatisYap(long urunId, long adet, long birimKurus)
+    public long FisKaydet(IReadOnlyList<FisSatiri> satirlar)
     {
         lock (_kilit)
         {
-            AdetDogrula(adet);
-            if (birimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
-            var u = Getir(urunId);
-            if (u.Pasif) throw new MagazaHatasi("Bu ürün pasif");
+            if (satirlar.Count == 0) throw new MagazaHatasi("Satış listesi boş");
+            foreach (var s in satirlar)
+            {
+                AdetDogrula(s.Adet);
+                if (s.BirimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
+                if (Getir(s.UrunId).Pasif) throw new MagazaHatasi("Bu ürün pasif");
+            }
             using var tx = c.BeginTransaction();
-            Calistir(tx, "INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus) VALUES (@t, @u, 'satis', @a, @b)",
-                ("@t", Simdi()), ("@u", urunId), ("@a", adet), ("@b", birimKurus));
-            Calistir(tx, "UPDATE urun SET stok = stok - @a WHERE id=@u", ("@a", adet), ("@u", urunId));
+            long? fisId = null;
+            foreach (var s in satirlar)
+            {
+                Calistir(tx, """
+                    INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id)
+                    SELECT @t, id, 'satis', @a, @b, alis_kurus, @f FROM urun WHERE id=@u
+                    """,
+                    ("@t", Simdi()), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId));
+                if (fisId is null)
+                {
+                    // fis_id = fişin ilk satırının id'si.
+                    fisId = SonId(tx);
+                    Calistir(tx, "UPDATE hareket SET fis_id=id WHERE id=@i", ("@i", fisId));
+                }
+                Calistir(tx, "UPDATE urun SET stok = stok - @a WHERE id=@u", ("@a", s.Adet), ("@u", s.UrunId));
+            }
             tx.Commit();
-            return u.Stok - adet;
+            return fisId!.Value;
         }
+    }
+
+    long SonId(SqliteTransaction tx)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT last_insert_rowid()";
+        return (long)cmd.ExecuteScalar()!;
     }
 
     public long MalGirisi(long urunId, long adet, long? yeniFiyatKurus, long? yeniAlisKurus = null)
@@ -199,13 +225,15 @@ public class Magaza(SqliteConnection c)
             var turler = SekmeTurleri(sekme);
             using var cmd = c.CreateCommand();
             cmd.CommandText = $"""
-                SELECT h.id, h.tur, u.ad, h.adet, h.birim_kurus, h.eski_stok, h.yeni_stok, h.tarih, h.iptal_tarih
+                SELECT h.id, h.tur, u.ad, h.adet, h.birim_kurus, h.eski_stok, h.yeni_stok, h.tarih, h.iptal_tarih,
+                  CASE WHEN h.tur='satis' THEN (SELECT COUNT(*) FROM hareket f WHERE f.id=h.id OR f.fis_id=h.fis_id) END,
+                  CASE WHEN h.tur='satis' THEN (SELECT SUM(f.adet * f.birim_kurus) FROM hareket f WHERE f.id=h.id OR f.fis_id=h.fis_id) END
                 FROM hareket h JOIN urun u ON u.id = h.urun_id
                 WHERE h.tur IN ({turler}) ORDER BY h.id DESC LIMIT 1
                 """;
             using var r = cmd.ExecuteReader();
             return r.Read()
-                ? new SonIslem(r.GetInt64(0), r.GetString(1), r.GetString(2), Lg(r, 3), Lg(r, 4), Lg(r, 5), Lg(r, 6), r.GetString(7), !r.IsDBNull(8))
+                ? new SonIslem(r.GetInt64(0), r.GetString(1), r.GetString(2), Lg(r, 3), Lg(r, 4), Lg(r, 5), Lg(r, 6), r.GetString(7), !r.IsDBNull(8), Lg(r, 9), Lg(r, 10))
                 : null;
         }
     }
@@ -216,35 +244,38 @@ public class Magaza(SqliteConnection c)
         {
             const string Hata = "Sadece son işlem geri alınabilir";
             using var tx = c.BeginTransaction();
-            long urunId, adet = 0, eskiStok = 0, yeniStok = 0; string tur; long? eskiFiyat, eskiAlis; bool alisDegisti;
+            long urunId, adet = 0, eskiStok = 0, yeniStok = 0, anahtar; string tur; long? eskiFiyat, eskiAlis; bool alisDegisti;
             using (var cmd = c.CreateCommand())
             {
                 cmd.Transaction = tx;
                 cmd.CommandText = """
                     SELECT urun_id, tur, adet, eski_stok, yeni_stok, eski_fiyat_kurus, iptal_tarih,
-                      (SELECT MAX(id) FROM hareket x WHERE (x.tur='satis') = (h.tur='satis')) AS son_id,
-                      eski_alis_kurus, yeni_alis_kurus
+                      CASE WHEN h.tur='satis'
+                        THEN (SELECT COALESCE(fis_id, id) FROM hareket x WHERE x.tur='satis' ORDER BY id DESC LIMIT 1)
+                        ELSE (SELECT MAX(id) FROM hareket x WHERE x.tur<>'satis') END AS son_anahtar,
+                      eski_alis_kurus, yeni_alis_kurus, COALESCE(fis_id, id) AS anahtar
                     FROM hareket h WHERE id=@i
                     """;
                 cmd.Parameters.AddWithValue("@i", hareketId);
                 using var r = cmd.ExecuteReader();
-                if (!r.Read() || !r.IsDBNull(6) || r.GetInt64(7) != hareketId) throw new MagazaHatasi(Hata);
+                if (!r.Read() || !r.IsDBNull(6) || r.GetInt64(7) != r.GetInt64(10)) throw new MagazaHatasi(Hata);
                 urunId = r.GetInt64(0); tur = r.GetString(1);
-                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8); alisDegisti = !r.IsDBNull(9);
+                adet = Lg(r, 2) ?? 0; eskiStok = Lg(r, 3) ?? 0; yeniStok = Lg(r, 4) ?? 0; eskiFiyat = Lg(r, 5); eskiAlis = Lg(r, 8); alisDegisti = !r.IsDBNull(9); anahtar = r.GetInt64(10);
             }
-            var fark = tur switch
-            {
-                "satis" => adet,
-                "giris" => -adet,
-                _ => -(yeniStok - eskiStok)
-            };
-            Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", fark), ("@u", urunId));
+            if (tur == "satis")
+                // Fişin bütün satırları (fis_id'siz eski satışta yalnız kendisi) geri alınır.
+                Calistir(tx, """
+                    UPDATE urun SET stok = stok + (SELECT SUM(f.adet) FROM hareket f WHERE f.tur='satis' AND COALESCE(f.fis_id, f.id)=@k AND f.urun_id=urun.id)
+                    WHERE id IN (SELECT urun_id FROM hareket WHERE tur='satis' AND COALESCE(fis_id, id)=@k)
+                    """, ("@k", anahtar));
+            else
+                Calistir(tx, "UPDATE urun SET stok = stok + @f WHERE id=@u", ("@f", tur == "giris" ? -adet : -(yeniStok - eskiStok)), ("@u", urunId));
             if (tur == "giris" && eskiFiyat.HasValue)
                 Calistir(tx, "UPDATE urun SET satis_kurus=@s WHERE id=@u", ("@s", eskiFiyat), ("@u", urunId));
             // eski_alis_kurus NULL olabilir (alışsız ürün); değişim yeni_alis_kurus ile anlaşılır.
             if (tur == "giris" && alisDegisti)
                 Calistir(tx, "UPDATE urun SET alis_kurus=@a WHERE id=@u", ("@a", eskiAlis), ("@u", urunId));
-            Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE id=@i", ("@t", Simdi()), ("@i", hareketId));
+            Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE COALESCE(fis_id, id)=@k", ("@t", Simdi()), ("@k", anahtar));
             tx.Commit();
         }
     }

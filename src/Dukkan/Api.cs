@@ -4,7 +4,7 @@ namespace Dukkan;
 
 public record UrunYeni(string? Barkod, string Ad, long SatisKurus, long? AlisKurus);
 public record UrunGuncel(string? Barkod, string Ad, long SatisKurus, long Stok, bool Pasif, long? AlisKurus);
-public record SatisIstek(long UrunId, long Adet, long BirimKurus);
+public record FisIstek(List<FisSatiri> Satirlar);
 public record GirisIstek(long UrunId, long Adet, long? YeniFiyatKurus, long? YeniAlisKurus);
 
 public static class Api
@@ -36,7 +36,7 @@ public static class Api
             m.Duzenle(id, u.Barkod, u.Ad, u.SatisKurus, u.Stok, u.Pasif, u.AlisKurus);
             return Results.NoContent();
         });
-        app.MapPost("/api/satis", (SatisIstek s) => new { stok = m.SatisYap(s.UrunId, s.Adet, s.BirimKurus) });
+        app.MapPost("/api/fis", (FisIstek f) => new { fisId = m.FisKaydet(f.Satirlar) });
         app.MapPost("/api/giris", (GirisIstek g) => new { stok = m.MalGirisi(g.UrunId, g.Adet, g.YeniFiyatKurus, g.YeniAlisKurus) });
         app.MapGet("/api/son", (string? sekme) =>
             m.Son(sekme ?? "") is { } s ? Results.Ok(s) : Results.NoContent());

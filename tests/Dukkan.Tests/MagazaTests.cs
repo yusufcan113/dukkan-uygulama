@@ -37,28 +37,30 @@ public class MagazaTests
     }
 
     [Fact]
-    public void SatisYap_stoktan_duser_kayitli_fiyati_degistirmez()
+    public void FisKaydet_stoktan_duser_kayitli_fiyati_degistirmez()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 18000); m.MalGirisi(id, 5, null);
-        Assert.Equal(3, m.SatisYap(id, 2, 15000));
+        m.FisKaydet([new(id, 2, 15000)]);
+        Assert.Equal(3, m.Getir(id).Stok);
         Assert.Equal(18000, m.Getir(id).SatisKurus);
     }
 
     [Fact]
-    public void SatisYap_stok_eksiye_dusebilir()
+    public void FisKaydet_stok_eksiye_dusebilir()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        Assert.Equal(-1, m.SatisYap(id, 1, 100));
+        m.FisKaydet([new(id, 1, 100)]);
+        Assert.Equal(-1, m.Getir(id).Stok);
     }
 
     [Fact]
-    public void SatisYap_pasif_urunu_ve_gecersiz_adedi_reddeder()
+    public void FisKaydet_pasif_urunu_ve_gecersiz_adedi_reddeder()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 0, 100));
-        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, -5));
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(id, 0, 100)]));
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(id, 1, -5)]));
         m.Duzenle(id, "1", "A", 100, 0, pasif: true, null);
-        Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 1, 100));
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(id, 1, 100)]));
     }
 
     [Fact]
@@ -84,7 +86,7 @@ public class MagazaTests
     public void GeriAl_satisi_iptal_eder_stoku_geri_verir()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 5, null);
-        m.SatisYap(id, 2, 100);
+        m.FisKaydet([new(id, 2, 100)]);
         m.GeriAl(m.Son("satis")!.HareketId);
         Assert.Equal(5, m.Getir(id).Stok);
         Assert.True(m.Son("satis")!.Iptal);
@@ -94,8 +96,8 @@ public class MagazaTests
     public void GeriAl_ayni_kaydi_ikinci_kez_ve_eski_kaydi_reddeder()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        m.SatisYap(id, 1, 100); var ilk = m.Son("satis")!.HareketId;
-        m.SatisYap(id, 1, 100); var son = m.Son("satis")!.HareketId;
+        m.FisKaydet([new(id, 1, 100)]); var ilk = m.Son("satis")!.HareketId;
+        m.FisKaydet([new(id, 1, 100)]); var son = m.Son("satis")!.HareketId;
         Assert.Throws<MagazaHatasi>(() => m.GeriAl(ilk));
         m.GeriAl(son);
         Assert.Throws<MagazaHatasi>(() => m.GeriAl(son));
@@ -107,7 +109,7 @@ public class MagazaTests
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 10, null);
         m.Duzenle(id, "1", "A", 100, 5, false, null);   // 10 -> 5
-        m.SatisYap(id, 2, 100);                   // 5 -> 3
+        m.FisKaydet([new(id, 2, 100)]);                   // 5 -> 3
         m.GeriAl(m.Son("urunler")!.HareketId);    // düzeltme (-5) geri: 3 + 5
         Assert.Equal(8, m.Getir(id).Stok);
     }
@@ -151,7 +153,7 @@ public class MagazaTests
     public void Satis_ve_giris_barkod_buyuklugundeki_adedi_reddeder()
     {
         var m = Yeni(); var id = m.YeniUrun("1", "A", 100);
-        Assert.Equal("Adet çok büyük", Assert.Throws<MagazaHatasi>(() => m.SatisYap(id, 128699120035539, 100)).Message);
+        Assert.Equal("Adet çok büyük", Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(id, 128699120035539, 100)])).Message);
         Assert.Equal("Adet çok büyük", Assert.Throws<MagazaHatasi>(() => m.MalGirisi(id, 100001, null)).Message);
         Assert.Equal(100000, m.MalGirisi(id, 100000, null));
     }
@@ -204,5 +206,76 @@ public class MagazaTests
         m.Duzenle(id, "1", "A", 100, 0, false, alisKurus: 7000);
         Assert.Equal(7000, m.Getir(id).AlisKurus);
         Assert.Equal("Fiyat eksi olamaz", Assert.Throws<MagazaHatasi>(() => m.Duzenle(id, "1", "A", 100, 0, false, alisKurus: -1)).Message);
+    }
+
+    [Fact]
+    public void FisKaydet_tum_satirlari_yazar_stoklari_duser()
+    {
+        var m = Yeni(); var a = m.YeniUrun("1", "A", 1500); var b = m.YeniUrun("2", "B", 700);
+        m.MalGirisi(a, 5, null); m.MalGirisi(b, 3, null);
+        m.FisKaydet([new(a, 2, 1500), new(b, 1, 700)]);
+        Assert.Equal((3L, 2L), (m.Getir(a).Stok, m.Getir(b).Stok));
+        var s = m.Son("satis")!;
+        Assert.Equal((2L, 3700L), (s.FisSatir!.Value, s.FisToplamKurus!.Value));
+    }
+
+    [Fact]
+    public void FisKaydet_bir_satir_gecersizse_hicbiri_yazilmaz()
+    {
+        var m = Yeni(); var a = m.YeniUrun("1", "A", 100); var b = m.YeniUrun("2", "B", 100);
+        m.MalGirisi(a, 5, null);
+        m.Duzenle(b, "2", "B", 100, 0, pasif: true, null);
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([new(a, 2, 100), new(b, 1, 100)]));
+        Assert.Equal(5, m.Getir(a).Stok);
+        Assert.Null(m.Son("satis"));
+    }
+
+    [Fact]
+    public void FisKaydet_bos_listeyi_reddeder()
+    {
+        Assert.Equal("Satış listesi boş", Assert.Throws<MagazaHatasi>(() => Yeni().FisKaydet([])).Message);
+    }
+
+    [Fact]
+    public void FisKaydet_satis_anindaki_alis_fiyatini_yazar()
+    {
+        var c = Db.Ac("Data Source=:memory:"); Db.SemaOlustur(c); var m = new Magaza(c);
+        var id = m.YeniUrun("1", "A", 1500, 900);
+        m.FisKaydet([new(id, 1, 1500)]);
+        m.Duzenle(id, "1", "A", 1500, -1, false, 1200);
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT alis_kurus FROM hareket WHERE tur='satis'";
+        Assert.Equal(900L, (long)cmd.ExecuteScalar()!);
+    }
+
+    [Fact]
+    public void GeriAl_fisin_tum_satirlarini_iptal_eder()
+    {
+        var m = Yeni(); var a = m.YeniUrun("1", "A", 100); var b = m.YeniUrun("2", "B", 100);
+        m.MalGirisi(a, 5, null); m.MalGirisi(b, 3, null);
+        m.FisKaydet([new(a, 2, 100), new(b, 1, 100)]);
+        m.GeriAl(m.Son("satis")!.HareketId);
+        Assert.Equal((5L, 3L), (m.Getir(a).Stok, m.Getir(b).Stok));
+        Assert.True(m.Son("satis")!.Iptal);
+    }
+
+    [Fact]
+    public void GeriAl_eski_fisi_reddeder_fis_idsiz_eski_satisi_alir()
+    {
+        var c = Db.Ac("Data Source=:memory:"); Db.SemaOlustur(c); var m = new Magaza(c);
+        var id = m.YeniUrun("1", "A", 100); m.MalGirisi(id, 5, null);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = $"""
+                INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus) VALUES ('2026-01-01 10:00:00', {id}, 'satis', 2, 100);
+                UPDATE urun SET stok = stok - 2 WHERE id={id};
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        m.GeriAl(m.Son("satis")!.HareketId);
+        Assert.Equal(5, m.Getir(id).Stok);
+        m.FisKaydet([new(id, 1, 100)]); var ilk = m.Son("satis")!.HareketId;
+        m.FisKaydet([new(id, 1, 100)]);
+        Assert.Throws<MagazaHatasi>(() => m.GeriAl(ilk));
     }
 }
