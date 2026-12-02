@@ -144,7 +144,7 @@ Kullanıcı kararı (2026-12-02): günde 1 kopya, son 10 kopya kalır.
 - Test: `tests/Dukkan.Tests/YedekTests.cs`
 
 **Interfaces:**
-- Produces: `public static class Yedek { public static string? Al(SqliteConnection c, string klasor, DateTime bugun, int tut = 10); }` — klasörü oluşturur; `dukkan-yyyy-MM-dd.db` bugün için zaten varsa hiçbir şey yapmaz ve null döner; yoksa `c.BackupDatabase(hedef)` (açık bağlantıyla güvenli kopya) ile yazar, sonra `dukkan-*.db` dosyalarından ada göre en yeni `tut` tanesi dışındakileri siler, yazılan yolu döner. Hata programın açılmasını engellemez: Program.cs çağrıyı try/catch içinde yapar ve hatayı yutmaz, `Debug`/olay günlüğüne değil ekrana değil — yalnız açılışı sürdürür (yedek alınamaması satışı durdurmamalı).
+- Produces: `public static class Yedek { public static string? Al(SqliteConnection c, string klasor, DateTime bugun, int tut = 10); }` — klasörü oluşturur; `dukkan-yyyy-MM-dd.db` bugün için zaten varsa hiçbir şey yapmaz ve null döner; yoksa `c.BackupDatabase(hedef)` (açık bağlantıyla güvenli kopya) ile yazar, sonra `dukkan-*.db` dosyalarından ada göre en yeni `tut` tanesi dışındakileri siler, yazılan yolu döner. Hata programın açılmasını engellemez: Program.cs çağrıyı try/catch içinde yapar: hata olursa program açılmaya devam eder ve `MessageBox` ile "Yedek alınamadı: <mesaj>" bir kez gösterilir (yedek alınamaması satışı durdurmamalı ama fark edilmeli).
 - Klasör: `Path.Combine(AppContext.BaseDirectory, "yedek")`.
 
 - [ ] **Step 1:** Testler: `Al_gunde_bir_kez_yazar` (aynı gün ikinci çağrı null, dosya sayısı 1; kopya açılınca `urun` tablosundaki satır sayısı kaynakla aynı); `Al_son_10_kopyayi_tutar` (12 farklı gün için çağır → 10 dosya, en eski 2 gün yok).
