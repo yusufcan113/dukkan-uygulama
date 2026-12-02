@@ -9,6 +9,8 @@ public record SonIslem(long HareketId, string Tur, string UrunAd, long? Adet, lo
 
 public record FisSatiri(long UrunId, long Adet, long BirimKurus);
 
+public record GunToplam(string Gun, long SatisKurus, long KarKurus, long AlissizSatir);
+
 public class MagazaHatasi(string mesaj) : Exception(mesaj);
 
 public class Magaza(SqliteConnection c)
@@ -280,6 +282,26 @@ public class Magaza(SqliteConnection c)
                 Calistir(tx, "UPDATE urun SET alis_kurus=@a WHERE id=@u", ("@a", eskiAlis), ("@u", urunId));
             Calistir(tx, "UPDATE hareket SET iptal_tarih=@t WHERE COALESCE(fis_id, id)=@k", ("@t", Simdi()), ("@k", anahtar));
             tx.Commit();
+        }
+    }
+
+    public List<GunToplam> SatisRaporu()
+    {
+        lock (_kilit)
+        {
+            using var cmd = c.CreateCommand();
+            // Kâr satış anındaki alış ile; alışsız satırın maliyeti 0 sayılır, AlissizSatir ile ayrıca bildirilir.
+            cmd.CommandText = """
+                SELECT substr(tarih,1,10) AS gun, SUM(adet * birim_kurus),
+                  SUM(adet * (birim_kurus - COALESCE(alis_kurus,0))),
+                  SUM(COALESCE(alis_kurus,0) = 0)
+                FROM hareket WHERE tur='satis' AND iptal_tarih IS NULL
+                GROUP BY gun ORDER BY gun DESC
+                """;
+            using var r = cmd.ExecuteReader();
+            var sonuc = new List<GunToplam>();
+            while (r.Read()) sonuc.Add(new(r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3)));
+            return sonuc;
         }
     }
 }

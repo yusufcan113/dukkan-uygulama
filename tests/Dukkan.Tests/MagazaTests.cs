@@ -286,4 +286,42 @@ public class MagazaTests
         m.FisKaydet([new(id, 1, 100)]);
         Assert.Throws<MagazaHatasi>(() => m.GeriAl(ilk));
     }
+    [Fact]
+    public void SatisRaporu_gunlere_boler_iptali_saymaz()
+    {
+        var c = Db.Ac("Data Source=:memory:"); Db.SemaOlustur(c); var m = new Magaza(c);
+        var id = m.YeniUrun("1", "A", 100, 60);
+        var eski = m.FisKaydet([new(id, 2, 100), new(id, 1, 50)]);
+        m.FisKaydet([new(id, 3, 100)]);
+        m.FisKaydet([new(id, 9, 100)]);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = $"UPDATE hareket SET tarih='2026-11-30 23:59:00' WHERE fis_id={eski}";
+            cmd.ExecuteNonQuery();
+        }
+        m.GeriAl(m.Son("satis")!.HareketId);
+        var r = m.SatisRaporu();
+        Assert.Equal(2, r.Count);
+        Assert.Equal(new GunToplam(DateTime.Now.ToString("yyyy-MM-dd"), 300, 120, 0), r[0]);
+        Assert.Equal(new GunToplam("2026-11-30", 250, 70, 0), r[1]);
+    }
+
+    [Fact]
+    public void SatisRaporu_kar_satis_anindaki_alisla_hesaplanir()
+    {
+        var m = Yeni(); var id = m.YeniUrun("1", "A", 1500, 1000);
+        m.FisKaydet([new(id, 2, 1500)]);
+        Assert.Equal(1000, m.SatisRaporu()[0].KarKurus);
+        m.Duzenle(id, "1", "A", 1500, -2, false, 1400);
+        Assert.Equal(1000, m.SatisRaporu()[0].KarKurus);
+    }
+
+    [Fact]
+    public void SatisRaporu_alissiz_satirlari_sayar()
+    {
+        var m = Yeni(); var a = m.YeniUrun("1", "A", 700); var b = m.YeniUrun("2", "B", 500, 300);
+        m.FisKaydet([new(a, 1, 700), new(b, 1, 500)]);
+        var g = m.SatisRaporu()[0];
+        Assert.Equal((1200L, 900L, 1L), (g.SatisKurus, g.KarKurus, g.AlissizSatir));
+    }
 }

@@ -40,6 +40,7 @@ public static class Api
         app.MapPost("/api/giris", (GirisIstek g) => new { stok = m.MalGirisi(g.UrunId, g.Adet, g.YeniFiyatKurus, g.YeniAlisKurus) });
         app.MapGet("/api/son", (string? sekme) =>
             m.Son(sekme ?? "") is { } s ? Results.Ok(s) : Results.NoContent());
+        app.MapGet("/api/rapor", () => m.SatisRaporu());
         app.MapPost("/api/geri-al/{hareketId:long}", (long hareketId) =>
         {
             m.GeriAl(hareketId);
