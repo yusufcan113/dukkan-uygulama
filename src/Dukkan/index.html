@@ -33,6 +33,12 @@
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
   #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
+  #raporSatir[hidden], #rapor[hidden] { display: none; }
+  #rapor { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
+  #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #ddd; }
+  #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
+  #raporIc .gun { padding-left: 30px; }
+  #raporIc .eksik { margin-left: 16px; color: #e65100; font-weight: bold; }
   #cubuk button.acik { font-size: 24px; font-weight: bold; padding: 12px 22px; background: #1565c0; color: #fff; border-color: #1565c0; }
 </style>
 </head>
@@ -42,6 +48,8 @@
   <button id="t-urunler">ÜRÜNLER</button>
 </div>
 <input id="ara" type="text" autocomplete="off" placeholder="Barkod okut veya ürün adı yaz...">
+<div id="raporSatir" class="satir" hidden><button class="kucuk" id="raporDugme">Satış raporu</button></div>
+<div id="rapor" hidden><div class="satir" style="justify-content:space-between"><span class="ad" style="margin:0">Satış raporu</span><button class="kucuk" id="raporKapat">Kapat</button></div><div id="raporIc"></div></div>
 <div id="hata"></div>
 <div id="liste" hidden></div>
 <div id="alan"></div>
@@ -70,6 +78,19 @@ function sepeteEkle(sepet, urun) {
 }
 const sepetToplam = sepet => sepet.satirlar.reduce((t, r) => t + r.adet * r.birimKurus, 0);
 
+// ---- rapor ----
+// gunler: /api/rapor çıktısı. Ay sırası gün tarihine göre, en yeni ay önce.
+function aylaraGrupla(gunler) {
+  const aylar = [];
+  for (const g of [...gunler].sort((a, b) => b.gun.localeCompare(a.gun))) {
+    const ay = g.gun.slice(0, 7);
+    let a = aylar[aylar.length - 1];
+    if (!a || a.ay !== ay) aylar.push(a = { ay, satisKurus: 0, karKurus: 0, gunler: [] });
+    a.satisKurus += g.satisKurus; a.karKurus += g.karKurus; a.gunler.push(g);
+  }
+  return aylar;
+}
+
 if (location.search === '?test') {
   const t = [['180',18000],['180,5',18050],['180,50',18050],['180.50',18050],[' 7 ',700],
              ['abc',null],['',null],['-5',null],['1,234',null]];
@@ -82,6 +103,12 @@ if (location.search === '?test') {
   if (sp.satirlar[0].birimKurus !== 1200) hata.push('elle fiyat korunur');
   sepeteEkle(sp, u2);
   if (sepetToplam(sp) !== 2 * 1200 + 250) hata.push('sepetToplam');
+  const ay = aylaraGrupla([
+    { gun: '2026-12-02', satisKurus: 1000, karKurus: 300, alissizSatir: 0 },
+    { gun: '2026-12-01', satisKurus: 500, karKurus: 100, alissizSatir: 1 },
+    { gun: '2026-11-30', satisKurus: 200, karKurus: 50, alissizSatir: 0 }]);
+  if (!(ay.length === 2 && ay[0].ay === '2026-12' && ay[0].satisKurus === 1500 && ay[0].karKurus === 400 && ay[0].gunler.length === 2
+        && ay[1].ay === '2026-11' && ay[1].satisKurus === 200 && ay[1].karKurus === 50 && ay[1].gunler.length === 1)) hata.push('aylaraGrupla');
   document.title = hata.length ? 'TEST HATA ' + JSON.stringify(hata) : 'TEST TAMAM';
 }
 
@@ -90,6 +117,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // sonraki okutma eski metnin yerine geçer. Form açıkken okutma aramaya değil formun barkod alanına gitmeli.
 function odak() {
+  if (!$('rapor').hidden) return $('raporKapat').focus();   // rapor açıkken okutma görünmeyen arama kutusuna gitmesin
   const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
   f.focus(); f.select();
 }
@@ -142,10 +170,30 @@ function sekmeDegis(s) {
   sekme = s;
   $('t-satis').classList.toggle('secili', s === 'satis');
   $('t-urunler').classList.toggle('secili', s === 'urunler');
+  $('raporSatir').hidden = s !== 'urunler';   // müşteri görmesin: rapor yalnız Ürünler'de
   hataYaz(''); temizle(); sonYenile(); odak();
 }
 $('t-satis').onclick = () => sekmeDegis('satis');
 $('t-urunler').onclick = () => sekmeDegis('urunler');
+
+// ---- satış raporu penceresi ----
+const tarih = (gun, o) => new Date(gun + 'T00:00:00').toLocaleDateString('tr-TR', o);
+const tutar = k => `<span>${fiyatYaz(k)} TL</span>`;
+$('raporDugme').onclick = tek(async () => {
+  const aylar = aylaraGrupla(await api('GET', '/api/rapor'));
+  $('raporIc').innerHTML = !aylar.length ? '<p class="ad">Henüz satış yok</p>' : aylar.map(a => `
+    <div class="ay"><span>${esc(tarih(a.ay + '-01', { month: 'long', year: 'numeric' }))}</span><span>Satış ${fiyatYaz(a.satisKurus)} TL</span><span>Kâr ${fiyatYaz(a.karKurus)} TL</span></div>
+    <div hidden>${a.gunler.map(g => `<div class="gun"><span>${esc(tarih(g.gun, { day: 'numeric', month: 'long' }) + ' ' + tarih(g.gun, { weekday: 'long' }))}${
+      g.alissizSatir > 0 ? `<span class="eksik">⚠ ${g.alissizSatir} satırda alış fiyatı yok</span>` : ''}</span>${tutar(g.satisKurus)}${tutar(g.karKurus)}</div>`).join('')}</div>`).join('');
+  $('raporIc').querySelectorAll('.ay').forEach(d => d.onclick = () => { d.nextElementSibling.hidden = !d.nextElementSibling.hidden; });
+  $('rapor').hidden = false;
+});
+function raporKapat() { $('rapor').hidden = true; odak(); }
+$('raporKapat').onclick = raporKapat;
+// Pencere açıkken Esc yalnız pencereyi kapatsın (arama kutusunu silmesin).
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('rapor').hidden) { e.stopPropagation(); raporKapat(); }
+}, true);
 
 // ---- arama ----
 function listeGoster(l) { liste = l; secili = -1; urun = null; mod = null; uyari = ''; ciz(); }
@@ -246,13 +294,15 @@ function ciz() {
   else if (mod === 'yok') A.innerHTML = `<div class="satir"><button class="buyuk" id="yeniDugme">Yeni ürün olarak ekle</button></div>`;
   else if (mod === 'urun') A.innerHTML = `
       <div class="ad">${esc(urun.ad)}</div>
-      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Stok: ${urun.stok}</span></div>
-      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}"></div>
+      <div class="satir"><span class="fiyat">${fiyatYaz(urun.satisKurus)} TL</span><span>Alış: ${alisYaz(urun.alisKurus, ' TL', '—')}</span><span>Stok: ${urun.stok}</span></div>
+      <div class="satir">Gelen adet: <input type="text" id="adet"> Yeni fiyat: <input type="text" id="fiyat" value="${fiyatYaz(urun.satisKurus)}">
+        Yeni alış: <input type="text" id="alis" value="${alisYaz(urun.alisKurus)}"></div>
       <div class="satir"><button class="buyuk" id="stogaEkle">STOĞA EKLE</button></div>
       <div class="satir"><button class="kucuk" id="duzenle">Düzenle</button></div>`;
   else if (mod === 'duzenle') A.innerHTML = `
       <div class="satir">Ad: <input type="text" id="f-ad" style="width:480px" value="${esc(urun.ad)}"></div>
       <div class="satir">Fiyat: <input type="text" id="f-fiyat" value="${fiyatYaz(urun.satisKurus)}">
+        Alış fiyatı: <input type="text" id="f-alis" value="${alisYaz(urun.alisKurus)}">
         Stok: <input type="text" id="f-stok" value="${urun.stok}"></div>
       <div class="satir">Barkod: <input type="text" id="f-barkod" value="${esc(urun.barkod)}">
         <label><input type="checkbox" id="f-pasif" ${urun.pasif ? 'checked' : ''}> Pasif</label></div>
@@ -260,7 +310,7 @@ function ciz() {
   else if (mod === 'yeni') A.innerHTML = `
       <div class="satir">Barkod: <input type="text" id="y-barkod" value="${esc(yeniOnDeger.barkod)}"></div>
       <div class="satir">Ad: <input type="text" id="y-ad" style="width:480px" value="${esc(yeniOnDeger.ad)}"></div>
-      <div class="satir">Fiyat: <input type="text" id="y-fiyat"> Adet: <input type="text" id="y-adet" value="0"></div>
+      <div class="satir">Fiyat: <input type="text" id="y-fiyat"> Alış fiyatı: <input type="text" id="y-alis"> Adet: <input type="text" id="y-adet" value="0"></div>
       <div class="satir"><button class="buyuk" id="yeniKaydet">Kaydet</button><button class="kucuk" id="vazgec">Vazgeç</button></div>`;
   else A.innerHTML = '';
   baglan();
@@ -358,6 +408,9 @@ function fOku(id) {
   if (k === null) throw new Error('Fiyat geçersiz');
   return k;
 }
+// Alış fiyatı zorunlu değil: boş kutu → null.
+const alisOku = id => $(id).value.trim() ? fOku(id) : null;
+const alisYaz = (k, ek = '', bos = '') => k == null ? bos : fiyatYaz(k) + ek;
 
 // ---- işlemler ----
 async function satisBitir() {
@@ -369,25 +422,26 @@ async function satisBitir() {
   await sonYenile();
 }
 async function stogaEkle() {
-  const adet = adetOku('adet'), kurus = fOku('fiyat');
-  await api('POST', '/api/giris', { urunId: urun.id, adet, yeniFiyatKurus: kurus !== urun.satisKurus ? kurus : null });
+  const adet = adetOku('adet'), kurus = fOku('fiyat'), alis = alisOku('alis');
+  await api('POST', '/api/giris', { urunId: urun.id, adet, yeniFiyatKurus: kurus !== urun.satisKurus ? kurus : null,
+    yeniAlisKurus: alis !== urun.alisKurus ? alis : null });
   await ac(urun); await sonYenile();
 }
 async function kaydet() {
   const ad = $('f-ad').value.trim(), barkod = $('f-barkod').value.trim();
-  const kurus = fOku('f-fiyat'), st = $('f-stok').value.trim();
+  const kurus = fOku('f-fiyat'), alis = alisOku('f-alis'), st = $('f-stok').value.trim();
   if (!/^-?\d+$/.test(st)) throw new Error('Stok geçersiz');
   if (barkod && barkod !== (urun.barkod || '')) {
     const diger = (await api('GET', '/api/barkod?b=' + encodeURIComponent(barkod))).filter(u => u.id !== urun.id);
     if (diger.length && !confirm(`Bu barkod '${diger[0].ad}' ürününde de var. Yine de kaydedilsin mi?`)) return;
   }
-  await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked, alisKurus: urun.alisKurus });
+  await api('PUT', '/api/urun/' + urun.id, { barkod: barkod || null, ad, satisKurus: kurus, stok: parseInt(st, 10), pasif: $('f-pasif').checked, alisKurus: alis });
   await ac(urun); await sonYenile();
 }
 async function yeniKaydet() {
   const barkod = $('y-barkod').value.trim(), ad = $('y-ad').value.trim();
-  const kurus = fOku('y-fiyat'), adet = adetOku('y-adet');
-  const { id } = await api('POST', '/api/urun', { barkod: barkod || null, ad, satisKurus: kurus });
+  const kurus = fOku('y-fiyat'), alis = alisOku('y-alis'), adet = adetOku('y-adet');
+  const { id } = await api('POST', '/api/urun', { barkod: barkod || null, ad, satisKurus: kurus, alisKurus: alis });
   if (adet > 0) await api('POST', '/api/giris', { urunId: id, adet, yeniFiyatKurus: null });
   await ac({ id }); await sonYenile();
 }
