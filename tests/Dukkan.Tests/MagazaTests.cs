@@ -237,6 +237,14 @@ public class MagazaTests
     }
 
     [Fact]
+    public void FisKaydet_null_listeyi_reddeder()
+    {
+        var m = Yeni();
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet(null!));
+        Assert.Throws<MagazaHatasi>(() => m.FisKaydet([null!]));
+    }
+
+    [Fact]
     public void FisKaydet_satis_anindaki_alis_fiyatini_yazar()
     {
         var c = Db.Ac("Data Source=:memory:"); Db.SemaOlustur(c); var m = new Magaza(c);

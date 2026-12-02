@@ -129,22 +129,25 @@ public class Magaza(SqliteConnection c)
     {
         lock (_kilit)
         {
-            if (satirlar.Count == 0) throw new MagazaHatasi("Satış listesi boş");
+            // API gövdesinde satirlar yoksa null gelir.
+            if (satirlar is null || satirlar.Count == 0) throw new MagazaHatasi("Satış listesi boş");
             foreach (var s in satirlar)
             {
+                if (s is null) throw new MagazaHatasi("Satış satırı boş");
                 AdetDogrula(s.Adet);
                 if (s.BirimKurus < 0) throw new MagazaHatasi("Fiyat eksi olamaz");
                 if (Getir(s.UrunId).Pasif) throw new MagazaHatasi("Bu ürün pasif");
             }
             using var tx = c.BeginTransaction();
             long? fisId = null;
+            var t = Simdi(); // fişin bütün satırları aynı tarihi taşır
             foreach (var s in satirlar)
             {
                 Calistir(tx, """
                     INSERT INTO hareket (tarih, urun_id, tur, adet, birim_kurus, alis_kurus, fis_id)
                     SELECT @t, id, 'satis', @a, @b, alis_kurus, @f FROM urun WHERE id=@u
                     """,
-                    ("@t", Simdi()), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId));
+                    ("@t", t), ("@u", s.UrunId), ("@a", s.Adet), ("@b", s.BirimKurus), ("@f", fisId));
                 if (fisId is null)
                 {
                     // fis_id = fişin ilk satırının id'si.
