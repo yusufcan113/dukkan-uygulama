@@ -133,3 +133,22 @@ return null   // borç yok
 - [ ] **Step 4:** Detay ekranı (satıra tıklayınca): ad, telefon, "Borç: X TL", "Geri" düğmesi; satırlar tablo halinde: tarih (gün.ay.yıl saat:dk), açıklama (veresiye: `UrunAd × Adet`; açılış: "Açılış borcu" + aciklama; ödeme: "Ödeme"), tutar (ödeme eksi işaretli). Açılış/ödeme satırında **İptal** (`confirm('Bu kayıt iptal edilsin mi?')`). Düğmeler: **Ödeme al** (tutar), **Açılış borcu ekle** (tutar, tarih `type="date"` varsayılan bugün, açıklama), **Düzenle** (ad, telefon). Her işlemden sonra detay yeniden yüklenir; hatalar `hataYaz`. Tüm gönderimler `tek()` ile.
 - [ ] **Step 5:** Elle kontrol (`dotnet run`): açılış borcu eski tarihle → listede "N gündür" doğru; kısmi ödeme → borç düştü, gün değişmedi/ilerledi (FIFO); fazla ödeme → hata yazısı; ödeme iptal → borç geri geldi; liste sırası en eski üstte; SATIŞ'a dönünce okutma normal çalışıyor. `?test` → `TEST TAMAM`.
 - [ ] **Step 6:** Commit: `feat: BORÇ sekmesi`
+
+### Görev 5: Günlük otomatik yedek
+
+Kullanıcı kararı (2026-12-02): günde 1 kopya, son 10 kopya kalır.
+
+**Files:**
+- Create: `src/Dukkan/Yedek.cs`
+- Modify: `src/Dukkan/Program.cs` (veritabanı açıldıktan sonra çağrı), `README.md` ("Yedek yoktur" satırı yerine yedek klasörü ve geri yükleme: program kapalıyken kopyayı `dukkan.db` adıyla yerine koy)
+- Test: `tests/Dukkan.Tests/YedekTests.cs`
+
+**Interfaces:**
+- Produces: `public static class Yedek { public static string? Al(SqliteConnection c, string klasor, DateTime bugun, int tut = 10); }` — klasörü oluşturur; `dukkan-yyyy-MM-dd.db` bugün için zaten varsa hiçbir şey yapmaz ve null döner; yoksa `c.BackupDatabase(hedef)` (açık bağlantıyla güvenli kopya) ile yazar, sonra `dukkan-*.db` dosyalarından ada göre en yeni `tut` tanesi dışındakileri siler, yazılan yolu döner. Hata programın açılmasını engellemez: Program.cs çağrıyı try/catch içinde yapar ve hatayı yutmaz, `Debug`/olay günlüğüne değil ekrana değil — yalnız açılışı sürdürür (yedek alınamaması satışı durdurmamalı).
+- Klasör: `Path.Combine(AppContext.BaseDirectory, "yedek")`.
+
+- [ ] **Step 1:** Testler: `Al_gunde_bir_kez_yazar` (aynı gün ikinci çağrı null, dosya sayısı 1; kopya açılınca `urun` tablosundaki satır sayısı kaynakla aynı); `Al_son_10_kopyayi_tutar` (12 farklı gün için çağır → 10 dosya, en eski 2 gün yok).
+- [ ] **Step 2:** `dotnet test` → FAIL.
+- [ ] **Step 3:** Uygula.
+- [ ] **Step 4:** `dotnet test` → PASS. Exe'yi bir kez çalıştır, `yedek\dukkan-<bugün>.db` oluştu.
+- [ ] **Step 5:** Commit: `feat: günlük otomatik yedek`
