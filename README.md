@@ -42,17 +42,13 @@ Aktarım **geliştirme bilgisayarında** çalışır (LocalDB ve `sqlcmd` orada 
 5. Oluşan `dukkan.db` dosyasını dükkan bilgisayarında `Dukkan.exe`'nin yanına kopyalayın.
 6. Programı açın. Rapordaki ürünleri Ürünler sekmesinde bulup **Düzenle** ile düzeltin.
 
-## Güncelleme
-
-1. Programı kapatın.
-2. Yeni `yayin\Dukkan.exe` dosyasını canlı klasördeki `Dukkan.exe`'nin **üzerine kopyalayın**. Sadece bu dosyayı değiştirin.
-3. Klasörü silmeyin, `dukkan.db` dosyasına dokunmayın.
-
 ## Güncelleme adımları
 
 1. Programı kapatın.
-2. Canlı klasörde `eski-surum\yyyy-MM-dd\` klasörünü açın (bugünün tarihiyle, ör. `eski-surum\2026-12-02\`).
+2. Canlı klasörde bugünün tarihiyle `eski-surum\yyyy-MM-dd\` klasörünü açın (ör. `eski-surum\2026-12-02\`).
 3. Çalışan `Dukkan.exe` ve `dukkan.db` dosyalarını bu klasöre **kopyalayın** (taşımayın).
-4. Yeni `Dukkan.exe` dosyasını eskisinin üzerine koyun.
-5. Programı açın ve bir satış ekranına bakın.
-6. Sorun çıkarsa: programı kapatın, `eski-surum\yyyy-MM-dd\` içindeki `Dukkan.exe` ve `dukkan.db` dosyalarını canlı klasöre geri koyun, programı açın.
+4. Yeni `yayin\Dukkan.exe` dosyasını canlı klasördeki `Dukkan.exe`'nin **üzerine kopyalayın**. Sadece bu dosyayı değiştirin; klasörü silmeyin, `dukkan.db`'ye dokunmayın.
+5. Programı açın, bir ürün arayıp satış ekranına bakın.
+6. Sorun çıkarsa: programı kapatın, `eski-surum\yyyy-MM-dd\` içindeki **yalnız `Dukkan.exe`**'yi geri koyun, programı açın.
+   `dukkan.db`'yi geri koymayın: yeni sürümle o arada yapılan satışlar ve borç kayıtları silinir. `dukkan.db`'yi yalnız program hiç açılmıyorsa geri koyun; önce mevcut `dukkan.db`'yi ayrı bir yere kopyalayın.
+   Eski sürümde veresiye satışlar normal satış gibi görünür ve BORÇ sekmesi yoktur. Borç kayıtları silinmez, yeni sürüme dönünce yine görünür.

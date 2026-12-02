@@ -12,10 +12,16 @@ public static class Yedek
         if (File.Exists(yol)) return null;
 
         // Pooling=False: kapanınca dosya kilidi kalmasın (silme/eski kopyaları temizleme).
-        using (var hedef = new SqliteConnection($"Data Source={yol};Pooling=False"))
+        try
         {
+            using var hedef = new SqliteConnection($"Data Source={yol};Pooling=False");
             hedef.Open();
             c.BackupDatabase(hedef);
+        }
+        catch
+        {
+            File.Delete(yol);   // yarım kopya kalırsa gün içinde yeni yedek alınmaz
+            throw;
         }
 
         // Adlar yyyy-MM-dd olduğu için ada göre sıra = tarihe göre sıra.
