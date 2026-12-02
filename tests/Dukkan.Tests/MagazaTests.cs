@@ -446,6 +446,19 @@ public class MagazaTests
     }
 
     [Fact]
+    public void GeriAl_ve_VeresiyeIptal_ayni_fise_stoku_bir_kez_iade_eder()
+    {
+        foreach (var once in new[] { true, false })
+        {
+            var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); m.MalGirisi(u, 5, null);
+            var fis = m.FisKaydet([new(u, 2, 1000)], m.YeniMusteri("A", null));
+            if (once) { m.GeriAl(fis); Assert.Throws<MagazaHatasi>(() => m.VeresiyeIptal(fis)); }
+            else { m.VeresiyeIptal(fis); Assert.Throws<MagazaHatasi>(() => m.GeriAl(fis)); }
+            Assert.Equal(5, m.Getir(u).Stok);
+        }
+    }
+
+    [Fact]
     public void GeriAl_veresiye_borctan_duser()
     {
         var m = Yeni(); var u = m.YeniUrun("1", "A", 1000); var mId = m.YeniMusteri("A", null);
