@@ -186,11 +186,15 @@ $('ara').addEventListener('keydown', e => {
   if (q) dene(() => enter(q));
 });
 
+// Okutma anındaki sepet: yanıt gelene kadar müşteri değişse ya da fiş kaydedilse bile ürün yanlış sepete gitmesin.
+const okutmaAni = () => ({ sepet: sepetler[acik], kayitta: kaydediliyor });
+
 async function enter(q) {
   sayac++;
+  const h = okutmaAni();
   const hepsi = await api('GET', '/api/barkod?b=' + encodeURIComponent(q));
   const aktif = hepsi.filter(u => !u.pasif);
-  if (aktif.length === 1) return ac(aktif[0]);
+  if (aktif.length === 1) return ac(aktif[0], h);
   if (aktif.length > 1) return listeGoster(aktif);
   if (hepsi.length) {
     if (sekme === 'satis') { listeGoster([]); uyari = 'Bu ürün pasif'; return ciz(); }
@@ -210,15 +214,17 @@ async function enter(q) {
   ciz();
 }
 
-function sec(u) { dene(async () => { await ac(u); }); }
+function sec(u) { const h = okutmaAni(); dene(async () => { await ac(u, h); }); }
 
-async function ac(u) {
+// h: okutma anı (yalnız Satış sekmesinde gerekir).
+async function ac(u, h) {
   const t = await api('GET', '/api/urun/' + u.id);   // güncel stok/fiyat
   liste = []; secili = -1; uyari = '';
-  // Fiş kaydedilirken eklenen satır, sepet kapanınca kaybolurdu: okutulan metin kutuda kalır, tekrar Enter.
-  if (sekme === 'satis' && kaydediliyor) throw new Error('Satış kaydediliyor, tekrar okutun');
-  if (sekme === 'satis') sepeteEkle(sepetler[acik], t);
-  else { urun = t; mod = 'urun'; }
+  if (sekme === 'satis') {
+    // Fiş kaydedilirken eklenen satır, sepet kapanınca kaybolurdu: okutulan metin kutuda kalır, tekrar Enter.
+    if (!h || h.kayitta || kaydediliyor || !sepetler.includes(h.sepet)) throw new Error('Satış kaydediliyor, tekrar okutun');
+    sepeteEkle(h.sepet, t);
+  } else { urun = t; mod = 'urun'; }
   $('ara').value = '';
   ciz();
 }
@@ -289,7 +295,7 @@ function satirDegis(x) {
   const s = sepetler[acik], i = +x.id.slice(2), r = s.satirlar[i], adetMi = x.id[1] === 'a';
   hataYaz('');
   try {
-    if (!adetMi) r.birimKurus = fOku(x.id);
+    if (!adetMi) { const k = fOku(x.id); if (k > 10000000) throw new Error('Fiyat çok büyük'); r.birimKurus = k; }   // fiyat hücresine okutulan barkod
     else { const n = adetOku(x.id); if (n < 1) throw new Error('Adet geçersiz'); r.adet = n; }
   }
   catch (e) { hataYaz(e.message); }
@@ -297,6 +303,7 @@ function satirDegis(x) {
   $('st' + i).textContent = fiyatYaz(r.adet * r.birimKurus);
   $('toplam').textContent = fiyatYaz(sepetToplam(s));
   cubukCiz();
+  odak();   // sonraki okutma hücreye değil aramaya gitsin
 }
 
 // Sepeti kapatır; başka bekleyen varsa en sonuncusu açılır, yoksa yeni boş müşteri.
@@ -311,6 +318,7 @@ function sepetKapat(s) {
 function baglan() {
   $('alan').querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => {
     if (e.key === 'Enter') e.preventDefault();
+    if (e.key === 'Enter' && i.closest('#sepet')) satirDegis(i);
     if (e.key === 'Escape' && (mod === 'duzenle' || mod === 'yeni')) { hataYaz(''); vazgec(); odak(); }
   }));
   const b = (id, f) => { const x = $(id); if (x) x.onclick = tek(f); };
