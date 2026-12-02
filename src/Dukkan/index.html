@@ -227,17 +227,17 @@ function kutuKapat() { clearTimeout(vZaman); vSayac++; $('veresiyeKutu').hidden 
 const veresiyeBitir = async id => { await satisBitir(id); kutuKapat(); };
 $('vAra').addEventListener('input', () => {
   clearTimeout(vZaman);
+  hataYaz('');   // timeout içinde olsaydı yeni müşteri sonrası satış hatasını silerdi
   const q = $('vAra').value.trim(), my = ++vSayac;
   if (!q) { $('vListe').innerHTML = ''; return; }
   vZaman = setTimeout(async () => {
-    hataYaz('');
     try {
       const l = await api('GET', '/api/musteri?q=' + encodeURIComponent(q));
       if (my !== vSayac || !kutuAcik()) return;   // eski yanıt
       $('vListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}"><span>${esc(m.ad)}${m.telefon ? ' · ' + esc(m.telefon) : ''}</span><span>borç ${fiyatYaz(m.borcKurus)} TL</span></div>`).join('')
         : '<div>Müşteri bulunamadı</div>';
       $('vListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => veresiyeBitir(l[+d.dataset.i].id)));
-    } catch (e) { hataYaz(e.message); }
+    } catch (e) { if (my === vSayac && kutuAcik()) hataYaz(e.message); }
   }, 250);
 });
 $('vKaydet').onclick = tek(async () => {
@@ -328,6 +328,7 @@ async function ac(u, h) {
   if (sekme === 'satis') {
     // Fiş kaydedilirken eklenen satır, sepet kapanınca kaybolurdu: okutulan metin kutuda kalır, tekrar Enter.
     if (!h || h.kayitta || kaydediliyor || !sepetler.includes(h.sepet)) throw new Error('Satış kaydediliyor, tekrar okutun');
+    if (kutuAcik()) throw new Error('Veresiye açıkken okutulan ürün eklenmedi, tekrar okutun');   // kutu sepeti örter, ürün görünmeden fişe girmesin
     sepeteEkle(h.sepet, t);
   } else { urun = t; mod = 'urun'; }
   $('ara').value = '';
@@ -444,6 +445,7 @@ function baglan() {
   b('satisBitir', satisBitir);
   b('veresiye', async () => {
     if (hucreHatasi) throw new Error(hucreHatasi);   // BİTİR ile aynı engel
+    if (!sepetler[acik].satirlar.length) throw new Error('Satış listesi boş');
     kutuAc();
   });
   b('satisIptal', async () => {
