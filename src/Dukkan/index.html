@@ -11,11 +11,13 @@
   #sekmeler button { flex: 1; font-size: 26px; font-weight: bold; padding: 12px; border: 3px solid #1565c0; background: #fff; color: #1565c0; border-radius: 8px; cursor: pointer; }
   #sekmeler button.secili { background: #1565c0; color: #fff; }
   input[type=text] { font: inherit; padding: 8px 10px; border: 2px solid #888; border-radius: 6px; }
-  #ara { width: 100%; font-size: 26px; }
-  #hata { color: #c62828; font-weight: bold; min-height: 28px; margin: 6px 0 0; }
+  #ara, #vAra { width: 100%; font-size: 26px; }
+  #hata, #vHata { color: #c62828; font-weight: bold; min-height: 28px; margin: 6px 0 0; }
   #uyari { color: #e65100; font-weight: bold; }
   #liste { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 300px; overflow: auto; }
-  #liste div { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+  #vListe { background: #fff; border: 2px solid #ccc; border-radius: 6px; margin-top: 6px; max-height: 400px; overflow: auto; }
+  #vListe:empty { display: none; }
+  #liste div, #vListe div { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
   #liste div.sec { background: #bbdefb; }
   .ad { font-size: 40px; font-weight: bold; margin: 12px 0 0; }
   .fiyat { font-size: 40px; font-weight: bold; margin-right: 30px; }
@@ -23,6 +25,7 @@
   .satir { margin: 12px 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .satir input[type=text] { width: 160px; }
   .buyuk { font-size: 28px; font-weight: bold; padding: 12px 40px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; cursor: pointer; }
+  .orta { font-size: 24px; font-weight: bold; padding: 10px 28px; border: 2px solid #1565c0; border-radius: 8px; background: #fff; color: #1565c0; cursor: pointer; }
   .kucuk { font-size: 20px; padding: 8px 18px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
   #son { margin-top: 14px; padding-top: 10px; border-top: 2px solid #ccc; display: flex; gap: 16px; align-items: center; min-height: 44px; }
   #son .iptal { text-decoration: line-through; color: #777; }
@@ -33,8 +36,8 @@
   #cubuk { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #e0e0e0; border-top: 2px solid #999; flex-wrap: wrap; }
   #cubuk[hidden] { display: none; }
   #cubuk button { font-size: 18px; padding: 8px 14px; border: 2px solid #555; border-radius: 6px; background: #fff; cursor: pointer; }
-  #raporSatir[hidden], #rapor[hidden] { display: none; }
-  #rapor { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
+  #raporSatir[hidden], #rapor[hidden], #veresiyeKutu[hidden] { display: none; }
+  #rapor, #veresiyeKutu { position: fixed; inset: 0; z-index: 10; background: #fff; padding: 16px 24px; overflow: auto; }
   #raporIc .ay, #raporIc .gun { display: grid; grid-template-columns: 1fr 220px 220px; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #ddd; }
   #raporIc .ay { font-size: 24px; font-weight: bold; cursor: pointer; background: #f0f4fa; }
   #raporIc .gun { padding-left: 30px; }
@@ -50,6 +53,13 @@
 <input id="ara" type="text" autocomplete="off" placeholder="Barkod okut veya ürün adı yaz...">
 <div id="raporSatir" class="satir" hidden><button class="kucuk" id="raporDugme">Satış raporu</button></div>
 <div id="rapor" hidden><div class="satir" style="justify-content:space-between"><span class="ad" style="margin:0">Satış raporu</span><button class="kucuk" id="raporKapat">Kapat</button></div><div id="raporIc"></div></div>
+<div id="veresiyeKutu" hidden>
+  <div class="satir" style="justify-content:space-between"><span class="ad" style="margin:0">Veresiye — müşteri seç</span><button class="kucuk" id="vVazgec">Vazgeç</button></div>
+  <input id="vAra" type="text" autocomplete="off" placeholder="Müşteri adı veya telefon...">
+  <div id="vHata"></div>
+  <div id="vListe"></div>
+  <div class="satir"><b>+ Yeni müşteri</b> Ad: <input type="text" id="vAd" style="width:320px"> Telefon: <input type="text" id="vTel" style="width:220px"><button class="buyuk" id="vKaydet">Kaydet</button></div>
+</div>
 <div id="hata"></div>
 <div id="liste" hidden></div>
 <div id="alan"></div>
@@ -119,11 +129,13 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // sonraki okutma eski metnin yerine geçer. Form açıkken okutma aramaya değil formun barkod alanına gitmeli.
 function odak() {
+  if (kutuAcik()) { $('vAra').focus(); return $('vAra').select(); }   // okutma kutunun arama alanına düşsün, sepete değil
   if (!$('rapor').hidden) return $('raporKapat').focus();   // rapor açıkken okutma görünmeyen arama kutusuna gitmesin
   const f = mod === 'duzenle' ? $('f-barkod') : mod === 'yeni' ? ($('y-barkod').value ? $('y-ad') : $('y-barkod')) : $('ara');
   f.focus(); f.select();
 }
-const hataYaz = m => { $('hata').textContent = m || ''; };
+const kutuAcik = () => !$('veresiyeKutu').hidden;
+const hataYaz = m => { $(kutuAcik() ? 'vHata' : 'hata').textContent = m || ''; };   // kutu açıkken hata kutuda görünsün
 
 async function api(yontem, url, govde) {
   let r;
@@ -173,6 +185,7 @@ function sekmeDegis(s) {
   $('t-satis').classList.toggle('secili', s === 'satis');
   $('t-urunler').classList.toggle('secili', s === 'urunler');
   $('raporSatir').hidden = s !== 'urunler';   // müşteri görmesin: rapor yalnız Ürünler'de
+  $('veresiyeKutu').hidden = true;
   hataYaz(''); temizle(); sonYenile(); odak();
 }
 $('t-satis').onclick = () => sekmeDegis('satis');
@@ -197,7 +210,46 @@ $('raporKapat').onclick = raporKapat;
 // Pencere açıkken Esc yalnız pencereyi kapatsın (arama kutusunu silmesin).
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('rapor').hidden) { e.stopPropagation(); raporKapat(); }
+  else if (e.key === 'Escape' && kutuAcik()) { e.stopPropagation(); kutuKapat(); odak(); }
 }, true);
+
+// ---- veresiye kutusu ----
+let vZaman = null, vSayac = 0;
+function kutuAc() {
+  clearTimeout(vZaman); vSayac++;
+  for (const id of ['vAra', 'vAd', 'vTel']) $(id).value = '';
+  $('vListe').innerHTML = ''; $('vHata').textContent = '';
+  $('veresiyeKutu').hidden = false;
+  ciz();   // #ara kapanır
+}
+function kutuKapat() { clearTimeout(vZaman); vSayac++; $('veresiyeKutu').hidden = true; ciz(); }
+// Başarıda sepet kapanır (satisBitir) ve kutu kapanır; hata olursa ikisi de kalır.
+const veresiyeBitir = async id => { await satisBitir(id); kutuKapat(); };
+$('vAra').addEventListener('input', () => {
+  clearTimeout(vZaman);
+  const q = $('vAra').value.trim(), my = ++vSayac;
+  if (!q) { $('vListe').innerHTML = ''; return; }
+  vZaman = setTimeout(async () => {
+    hataYaz('');
+    try {
+      const l = await api('GET', '/api/musteri?q=' + encodeURIComponent(q));
+      if (my !== vSayac || !kutuAcik()) return;   // eski yanıt
+      $('vListe').innerHTML = l.length ? l.map((m, i) => `<div data-i="${i}"><span>${esc(m.ad)}${m.telefon ? ' · ' + esc(m.telefon) : ''}</span><span>borç ${fiyatYaz(m.borcKurus)} TL</span></div>`).join('')
+        : '<div>Müşteri bulunamadı</div>';
+      $('vListe').querySelectorAll('[data-i]').forEach(d => d.onclick = tek(() => veresiyeBitir(l[+d.dataset.i].id)));
+    } catch (e) { hataYaz(e.message); }
+  }, 250);
+});
+$('vKaydet').onclick = tek(async () => {
+  const ad = $('vAd').value.trim();
+  const { id } = await api('POST', '/api/musteri', { ad, telefon: $('vTel').value.trim() || null });
+  // Satış başarısız olursa yeniden Kaydet ikinci müşteri açmasın: alanlar boşalır, müşteri aramada görünür.
+  $('vAd').value = ''; $('vTel').value = ''; $('vAra').value = ad; $('vAra').dispatchEvent(new Event('input'));
+  await veresiyeBitir(id);
+});
+$('vVazgec').onclick = () => { kutuKapat(); odak(); };
+// Okuyucunun Enter'ı kutuda hiçbir şeyi tetiklemesin (odaklı düğme dahil).
+$('veresiyeKutu').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 
 // ---- arama ----
 function listeGoster(l) { liste = l; secili = -1; urun = null; mod = null; uyari = ''; ciz(); }
@@ -285,7 +337,7 @@ async function ac(u, h) {
 // ---- çizim ----
 function ciz() {
   // Form açıkken arama kutusu kapalı: yanlışlıkla yazılan/okutulan metin formu silmesin. Çıkış: Esc / Vazgeç.
-  $('ara').disabled = mod === 'duzenle' || mod === 'yeni';
+  $('ara').disabled = mod === 'duzenle' || mod === 'yeni' || kutuAcik();   // veresiye kutusu açıkken okutma sepete gitmesin
   const L = $('liste');
   L.hidden = !liste.length;
   L.innerHTML = liste.map((u, i) =>
@@ -332,7 +384,7 @@ function sepetHtml() {
       <td id="st${i}">${fiyatYaz(r.adet * r.birimKurus)}</td>
       <td><button class="kucuk" data-sil="${i}">x</button></td></tr>`).join('')}</table>
     <div class="satir" style="justify-content:flex-end"><span class="fiyat">TOPLAM <span id="toplam">${fiyatYaz(sepetToplam(s))}</span> TL</span></div>
-    <div class="satir" style="justify-content:space-between"><button class="kucuk" id="satisIptal">SATIŞI İPTAL</button><button class="buyuk" id="satisBitir">SATIŞI BİTİR</button></div>`;
+    <div class="satir" style="justify-content:space-between"><button class="kucuk" id="satisIptal">SATIŞI İPTAL</button><button class="orta" id="veresiye">VERESİYE</button><button class="buyuk" id="satisBitir">SATIŞI BİTİR</button></div>`;
 }
 
 function cubukCiz() {
@@ -390,6 +442,10 @@ function baglan() {
     sepetler[acik].satirlar.splice(+d.dataset.sil, 1); hataYaz(''); ciz(); odak();
   });
   b('satisBitir', satisBitir);
+  b('veresiye', async () => {
+    if (hucreHatasi) throw new Error(hucreHatasi);   // BİTİR ile aynı engel
+    kutuAc();
+  });
   b('satisIptal', async () => {
     const s = sepetler[acik];
     if (s.satirlar.length && !confirm('Bu satış silinsin mi?')) return;
@@ -421,11 +477,11 @@ const alisOku = id => $(id).value.trim() ? fOku(id) : null;
 const alisYaz = (k, ek = '', bos = '') => k == null ? bos : fiyatYaz(k) + ek;
 
 // ---- işlemler ----
-async function satisBitir() {
+async function satisBitir(musteriId = null) {
   if (hucreHatasi) throw new Error(hucreHatasi);   // hata yazısı kalsın, kayıt yok
   const s = sepetler[acik];
   kaydediliyor = true;
-  try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })) }); }
+  try { await api('POST', '/api/fis', { satirlar: s.satirlar.map(({ urunId, adet, birimKurus }) => ({ urunId, adet, birimKurus })), musteriId }); }
   finally { kaydediliyor = false; }
   sepetKapat(s);   // yalnız başarıda: hata olursa sepet durur
   await sonYenile();
